@@ -106,7 +106,7 @@ export function drawTitle(ctx, v, ui, save, actions, t) {
 
   const by = top + 352 * s;
   ui.button(ctx, v, 'play', 24, by, WORLD_W - 52, 64, 'PLAY', { size: 26, action: actions.play });
-  ui.button(ctx, v, 'collection', 24, by + 82 * s, WORLD_W - 52, 50, `ATLAS  ${collected(save)}/${ENCOUNTERS.length}`, { kind: 'orange', size: 17, action: actions.collection });
+  ui.button(ctx, v, 'collection', 24, by + 82 * s, WORLD_W - 52, 50, `ENCOUNTERS  ${collected(save)}/${ENCOUNTERS.length}`, { kind: 'orange', size: 17, action: actions.collection });
 
   // Best run and coins.
   ctx.fillStyle = INK.ink; ctx.font = font(14 * s); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
@@ -156,7 +156,7 @@ export function drawCollection(ctx, v, ui, save, browse, actions, t) {
   if (browse.f === null) {
     ctx.textAlign = 'right'; ctx.fillStyle = INK.ink; ctx.font = font(15 * s);
     ctx.fillText(`${collected(save)}/${ENCOUNTERS.length}`, ox + (WORLD_W - 20) * s, top + 20 * s);
-    ctx.textAlign = 'left'; misprint(ctx, 'ATLAS', ox + 20 * s, top + 74 * s, 34 * s, INK.blue, INK.orange, -.03);
+    ctx.textAlign = 'left'; misprint(ctx, 'ENCOUNTERS', ox + 20 * s, top + 74 * s, 34 * s, INK.blue, INK.orange, -.03);
     const cols = 6, tw = (WORLD_W - 28) / cols, gy = top + 98 * s, LH = 26;
     const groups = GROUPS.map(([name, f]) => [name, FAMILIES.map((F, i) => [F, i]).filter(([F]) => f(F))]).filter(g => g[1].length);
     const rows = groups.reduce((n, g) => n + Math.ceil(g[1].length / cols), 0);
@@ -239,7 +239,7 @@ export function drawResult(ctx, v, ui, r, actions, k) {
   ctx.font = font(30 * s); ctx.fillText(`+${r.coins}`, rx, y + 92 * s);
   const cw = ctx.measureText(`+${r.coins}`).width; drawCoin(ctx, rx - cw - 18 * s, y + 81 * s, 12 * s, 0, '');
   ctx.fillStyle = INK.ink; ctx.font = font(13 * s); ctx.fillText(`BEST  ${r.best}`, rx, y + 122 * s);
-  if (r.found) ctx.fillText(`ATLAS  +${r.found}`, rx, y + 146 * s);
+  if (r.found) ctx.fillText(`ENCOUNTERS  +${r.found}`, rx, y + 146 * s);
   ui.button(ctx, v, 'again', 24, y + 170 * s, WORLD_W - 52, 62, 'AGAIN', { size: 24, action: actions.again });
   ui.button(ctx, v, 'menu', 24, y + 244 * s, WORLD_W - 52, 40, 'MENU', { kind: 'text', size: 15, action: actions.menu });
 }
