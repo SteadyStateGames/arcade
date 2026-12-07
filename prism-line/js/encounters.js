@@ -17,3 +17,7 @@ export const ENCOUNTERS = FAMILIES.flatMap((F, family) => F.recipes.map((r, v) =
 export const byId = id => ENCOUNTERS.find(E => E.id === id);
 /** Recipe v of a family first appears this many encounters into a run (v1 from the start). */
 export const VARIANT_FROM = [0, 10, 22, 34];
+
+/** Is this stroke only a short straight lead into or out of the shape (not part of the shape)? */
+export const isStub = (st, F) => st.length === 2 && st[0][0] === st[1][0] && Math.abs(st[1][1] - st[0][1]) <= 5
+  && st.some(p => (p[0] === F.entry[0] && p[1] === F.entry[1]) || (p[0] === F.exit[0] && p[1] === F.exit[1]));

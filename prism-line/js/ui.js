@@ -1,7 +1,7 @@
 // Canvas UI, in world units so it sits at the same scale as the game.
 // Type is Archivo Black throughout. Buttons are ink slabs with a blue misprint under them.
 import { INK, WORLD_W, GRID, GRID_Y, TRACK_W } from './config.js';
-import { FAMILIES, ENCOUNTERS, VARIANT_FROM } from './encounters.js';
+import { FAMILIES, ENCOUNTERS, VARIANT_FROM, isStub } from './encounters.js';
 import { drawCoin, drawWorld, PLATES } from './render.js';
 import { makeCourse } from './course.js';
 
@@ -11,7 +11,7 @@ export function drawGlyph(ctx, F, cx, cy, size, colour, weight = .62) {
   const wW = 10 * GRID, wH = F.h * GRID_Y, k = size / Math.max(wW, wH);
   ctx.save(); ctx.translate(cx - 5 * GRID * k, cy + wH / 2 * k);
   ctx.strokeStyle = colour; ctx.lineWidth = TRACK_W * k * weight; ctx.lineCap = ctx.lineJoin = 'round';
-  for (const st of F.strokes) { ctx.beginPath(); st.forEach(([x, y], i) => i ? ctx.lineTo(x * GRID * k, -y * GRID_Y * k) : ctx.moveTo(x * GRID * k, -y * GRID_Y * k)); ctx.stroke(); }
+  for (const st of F.strokes) { if (isStub(st, F)) continue; ctx.beginPath(); st.forEach(([x, y], i) => i ? ctx.lineTo(x * GRID * k, -y * GRID_Y * k) : ctx.moveTo(x * GRID * k, -y * GRID_Y * k)); ctx.stroke(); }
   ctx.restore();
 }
 const family = rec => FAMILIES[rec.alpha] ?? FAMILIES[0];
@@ -106,7 +106,7 @@ export function drawTitle(ctx, v, ui, save, actions, t) {
 
   const by = top + 352 * s;
   ui.button(ctx, v, 'play', 24, by, WORLD_W - 52, 64, 'PLAY', { size: 26, action: actions.play });
-  ui.button(ctx, v, 'collection', 24, by + 82 * s, WORLD_W - 52, 50, `ENCOUNTERS  ${collected(save)}/${ENCOUNTERS.length}`, { kind: 'orange', size: 17, action: actions.collection });
+  ui.button(ctx, v, 'collection', 24, by + 82 * s, WORLD_W - 52, 50, `ATLAS  ${collected(save)}/${ENCOUNTERS.length}`, { kind: 'orange', size: 17, action: actions.collection });
 
   // Best run and coins.
   ctx.fillStyle = INK.ink; ctx.font = font(14 * s); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
@@ -132,17 +132,22 @@ function prismArt(ctx, ox, y, s) {
   ctx.fillStyle = INK.paper; ctx.beginPath(); ctx.moveTo(X(172), Y(76)); ctx.lineTo(X(229), Y(86)); ctx.lineTo(X(229), Y(80)); ctx.closePath(); ctx.fill();
 }
 
-/** The collection of encounters: every family's shape, then each of its recipes with a live preview. */
+/** The atlas: every letter and shape you can meet, then each one's recipes with a live preview. */
 const previews = new Map();
 function preview(fi, v, open) {
   const key = `${fi}:${v}:${open}`;
   if (!previews.has(key)) {
     const F = FAMILIES[fi], E = ENCOUNTERS.find(e => e.family === fi && e.v === v), c = makeCourse();
     const rec = c.addLetter(open ? E : { ...E, hazards: [], coins: [], big: [], pairs: [] }, fi);
-    previews.set(key, { course: c, rec, F });
+    // The drawn shape's own bounds (no lead-in track), so the preview frames exactly the shape.
+    let y0 = Infinity, y1 = -Infinity, x0 = Infinity, x1 = -Infinity;
+    for (const st of c.strokes) if (!st.link && !st.stub) for (const [x, y] of st.pts) { y0 = Math.min(y0, y); y1 = Math.max(y1, y); x0 = Math.min(x0, x); x1 = Math.max(x1, x); }
+    const m = TRACK_W / 2 + 14;
+    previews.set(key, { course: c, rec, F, box: [x0 - m, y0 - m, x1 + m, y1 + m] });
   }
   return previews.get(key);
 }
+const GROUPS = [['LETTERS', F => F.kind !== 'shape' && F.kind !== 'field'], ['SHAPES', F => F.kind === 'shape'], ['FIELDS', F => F.kind === 'field']];
 export function drawCollection(ctx, v, ui, save, browse, actions, t) {
   const { s, ox, w, h } = v, top = v.safeTop + 14 * s, bottom = h - v.safeBottom - 14 * s;
   ctx.fillStyle = INK.paper; ctx.fillRect(0, 0, w, h);
@@ -151,44 +156,51 @@ export function drawCollection(ctx, v, ui, save, browse, actions, t) {
   if (browse.f === null) {
     ctx.textAlign = 'right'; ctx.fillStyle = INK.ink; ctx.font = font(15 * s);
     ctx.fillText(`${collected(save)}/${ENCOUNTERS.length}`, ox + (WORLD_W - 20) * s, top + 20 * s);
-    ctx.textAlign = 'left'; misprint(ctx, 'ENCOUNTERS', ox + 20 * s, top + 74 * s, 34 * s, INK.blue, INK.orange, -.03);
-    const cols = 6, tw = (WORLD_W - 28) / cols, gy = top + 100 * s, rows = Math.ceil(FAMILIES.length / cols);
-    const th = Math.min(96, (bottom - gy) / s / rows);
-    FAMILIES.forEach((F, i) => {
-      const x = ox + (14 + (i % cols) * tw) * s, y = gy + Math.floor(i / cols) * th * s, ids = ENCOUNTERS.filter(E => E.family === i), got = ids.filter(E => save.cleared[E.id]).length;
-      ctx.fillStyle = INK.paperShade; ctx.beginPath(); ctx.roundRect(x + 3 * s, y + 3 * s, (tw - 6) * s, (th - 6) * s, 8 * s); ctx.fill();
-      drawGlyph(ctx, F, x + tw / 2 * s, y + (th / 2 - 7) * s, Math.min(tw * .9, th - 22) * s, got ? INK.ink : FAINT, .8);
-      const pw = 10 * s, px = x + tw / 2 * s - (ids.length - 1) * pw / 2, py = y + (th - 14) * s;
-      ids.forEach((E, k) => { ctx.beginPath(); ctx.arc(px + k * pw, py, 3.2 * s, 0, 7); if (save.cleared[E.id]) { ctx.fillStyle = INK.orange; ctx.fill(); } else { ctx.strokeStyle = INK.ink; ctx.lineWidth = 1.5 * s; ctx.stroke(); } });
-      ui.buttons.push({ id: 'fam' + i, x, y, w: tw * s, h: th * s, action: () => actions.pick(i) });
-    });
+    ctx.textAlign = 'left'; misprint(ctx, 'ATLAS', ox + 20 * s, top + 74 * s, 34 * s, INK.blue, INK.orange, -.03);
+    const cols = 6, tw = (WORLD_W - 28) / cols, gy = top + 98 * s, LH = 26;
+    const groups = GROUPS.map(([name, f]) => [name, FAMILIES.map((F, i) => [F, i]).filter(([F]) => f(F))]).filter(g => g[1].length);
+    const rows = groups.reduce((n, g) => n + Math.ceil(g[1].length / cols), 0);
+    const th = Math.min(92, ((bottom - gy) / s - groups.length * LH) / rows);
+    let y = gy;
+    for (const [name, list] of groups) {
+      ctx.textAlign = 'left'; ctx.fillStyle = INK.ink; ctx.font = font(12 * s); ctx.fillText(name, ox + 20 * s, y + 12 * s);
+      y += LH * s;
+      list.forEach(([F, i], n) => {
+        const x = ox + (14 + (n % cols) * tw) * s, ty = y + Math.floor(n / cols) * th * s, ids = ENCOUNTERS.filter(E => E.family === i), got = ids.filter(E => save.cleared[E.id]).length;
+        ctx.fillStyle = INK.paperShade; ctx.beginPath(); ctx.roundRect(x + 3 * s, ty + 3 * s, (tw - 6) * s, (th - 6) * s, 8 * s); ctx.fill();
+        drawGlyph(ctx, F, x + tw / 2 * s, ty + (th / 2 - 6) * s, Math.min(tw * .78, th - 26) * s, got ? INK.ink : FAINT, .8);
+        const pw = 10 * s, px = x + tw / 2 * s - (ids.length - 1) * pw / 2, py = ty + (th - 13) * s;
+        ids.forEach((E, k) => { ctx.beginPath(); ctx.arc(px + k * pw, py, 3.2 * s, 0, 7); if (save.cleared[E.id]) { ctx.fillStyle = INK.orange; ctx.fill(); } else { ctx.strokeStyle = FAINT; ctx.lineWidth = 1.5 * s; ctx.stroke(); } });
+        ui.buttons.push({ id: 'fam' + i, x, y: ty, w: tw * s, h: th * s, action: () => actions.pick(i) });
+      });
+      y += Math.ceil(list.length / cols) * th * s;
+    }
     return;
   }
-  // One family: a live preview of the chosen recipe, and the list of its recipes.
+  // One letter or shape: its name, a live preview of the chosen recipe, and the list of its recipes.
   const F = FAMILIES[browse.f], list = ENCOUNTERS.filter(E => E.family === browse.f), E = list[browse.v] ?? list[0], open = !!save.cleared[E.id];
   ctx.textAlign = 'right'; ctx.fillStyle = INK.ink; ctx.font = font(15 * s);
   ctx.fillText(`${list.filter(e => save.cleared[e.id]).length}/${list.length}`, ox + (WORLD_W - 20) * s, top + 20 * s);
-  const rowsH = list.length * 50 + 12, ph = Math.max(160, Math.min(420, (bottom - top) / s - 60 - rowsH)), px0 = ox + 14 * s, py0 = top + 54 * s, pw = (WORLD_W - 28) * s;
-  const P = preview(browse.f, E.v, open), wH = F.h * GRID_Y + 70, ps = Math.min(pw / WORLD_W, ph * s / wH);
-  const mid = P.rec.base + F.h * GRID_Y / 2;
+  ctx.textAlign = 'left'; misprint(ctx, F.title.toUpperCase(), ox + 20 * s, top + 74 * s, 34 * s, INK.blue, INK.orange, -.03);
+  const rowsH = list.length * 50 + 8, py0 = top + 98 * s, ph = Math.max(160, (bottom - py0) / s - rowsH - 14), px0 = ox + 14 * s, pw = (WORLD_W - 28) * s;
+  const P = preview(browse.f, E.v, open), [bx0, by0, bx1, by1] = P.box, ps = Math.min(pw / Math.max(WORLD_W, bx1 - bx0), ph * s / (by1 - by0));
+  const mid = (by0 + by1) / 2;
   ctx.save(); ctx.beginPath(); ctx.roundRect(px0, py0, pw, ph * s, 14 * s); ctx.clip();
-  const pv = { s: ps, ox: px0 + pw / 2 - WORLD_W / 2 * ps, py: py0 + ph * s / 2, w: pw, h: ph * s, x0: px0, y0: py0, dpr: v.dpr };
+  const pv = { s: ps, ox: px0 + pw / 2 - (bx0 + bx1) / 2 * ps, py: py0 + ph * s / 2, w: pw, h: ph * s, x0: px0, y0: py0, dpr: v.dpr };
   const fake = { course: P.course, scroll: mid, clock: t * 2.4, collected: new Set(), darts: new Map(), riding: null, held: Math.floor(t / 1.6) % 2 === 0 };
-  drawWorld(ctx, pv, fake, { plate: PLATES[browse.f % PLATES.length] }, t, { noPlayer: true });
+  drawWorld(ctx, pv, fake, { plate: PLATES[browse.f % PLATES.length] }, t, { noPlayer: true, shapeOnly: true });
   ctx.restore();
-  // Title: the letter, or the shape's name.
-  ctx.textAlign = 'left'; ctx.fillStyle = INK.ink;
-  let y = py0 + (ph + 16) * s;
+  const y = py0 + (ph + 14) * s;
   list.forEach((e, k) => {
     const sel = e === E, got = save.cleared[e.id] ?? 0, ry = y + k * 50 * s;
     if (sel) { ctx.fillStyle = INK.paperShade; ctx.strokeStyle = INK.ink; ctx.lineWidth = 2.5 * s; ctx.beginPath(); ctx.roundRect(ox + 14 * s, ry, (WORLD_W - 28) * s, 44 * s, 10 * s); ctx.fill(); ctx.stroke(); }
     ctx.fillStyle = got ? INK.orange : FAINT; ctx.beginPath(); ctx.arc(ox + 36 * s, ry + 22 * s, 11 * s, 0, 7); ctx.fill();
     ctx.fillStyle = INK.ink; ctx.textAlign = 'center'; ctx.font = font(12 * s); ctx.fillText(String(k + 1), ox + 36 * s, ry + 23 * s);
-    ctx.textAlign = 'left'; ctx.font = font(15 * s); ctx.fillStyle = got ? INK.ink : '#9d927d'; ctx.fillText(got ? e.name : '?', ox + 56 * s, ry + 23 * s);
-    ctx.textAlign = 'right'; ctx.font = font(12 * s); ctx.fillStyle = INK.ink; ctx.fillText(got ? `×${got}` : VARIANT_FROM[e.v] ? `FROM ENCOUNTER ${VARIANT_FROM[e.v] + 1}` : '', ox + (WORLD_W - 28) * s, ry + 23 * s);
+    ctx.textAlign = 'left'; ctx.font = font(15 * s); ctx.fillStyle = got ? INK.ink : '#9d927d';
+    ctx.fillText(got ? e.name : VARIANT_FROM[e.v] ? `FROM ENCOUNTER ${VARIANT_FROM[e.v] + 1}` : 'NOT CLEARED YET', ox + 56 * s, ry + 23 * s);
+    if (got) { ctx.textAlign = 'right'; ctx.font = font(12 * s); ctx.fillStyle = INK.ink; ctx.fillText(`×${got}`, ox + (WORLD_W - 28) * s, ry + 23 * s); }
     ui.buttons.push({ id: 'rec' + k, x: ox + 14 * s, y: ry, w: (WORLD_W - 28) * s, h: 44 * s, action: () => actions.pickV(k) });
   });
-  ctx.textAlign = 'center'; misprint(ctx, F.title.toUpperCase(), ox + WORLD_W / 2 * s, top + 30 * s, 26 * s, INK.blue, INK.orange, -.03);
 }
 
 function toggles(ctx, v, ui, save, actions, y) {
@@ -227,7 +239,7 @@ export function drawResult(ctx, v, ui, r, actions, k) {
   ctx.font = font(30 * s); ctx.fillText(`+${r.coins}`, rx, y + 92 * s);
   const cw = ctx.measureText(`+${r.coins}`).width; drawCoin(ctx, rx - cw - 18 * s, y + 81 * s, 12 * s, 0, '');
   ctx.fillStyle = INK.ink; ctx.font = font(13 * s); ctx.fillText(`BEST  ${r.best}`, rx, y + 122 * s);
-  if (r.found) ctx.fillText(`NEW ENCOUNTERS  ${r.found}`, rx, y + 146 * s);
+  if (r.found) ctx.fillText(`ATLAS  +${r.found}`, rx, y + 146 * s);
   ui.button(ctx, v, 'again', 24, y + 170 * s, WORLD_W - 52, 62, 'AGAIN', { size: 24, action: actions.again });
   ui.button(ctx, v, 'menu', 24, y + 244 * s, WORLD_W - 52, 40, 'MENU', { kind: 'text', size: 15, action: actions.menu });
 }

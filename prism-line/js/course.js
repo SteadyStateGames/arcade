@@ -1,5 +1,6 @@
 import { TRACK_W, GRID, GRID_Y, LETTER_X, LINK, WORLD_W, BEAT, SPEED_MAX } from './config.js';
 import { CORNERS, fillet, inFillet } from './corners.js';
+import { isStub } from './encounters.js';
 import { sawPos, pendulumBob, wiperEnds, pistonReach, crushReach, doorGap } from './hazards.js';
 
 export const MAX_TIP = 450;
@@ -90,7 +91,7 @@ export function makeCourse() {
       for (const x of [PLAZA_X, WORLD_W - PLAZA_X]) addStroke({ pts: [[x, y0], [x, y1]], letter: i, link: true }); // smooth sides
       addStroke({ pts: [[entry[0], y1], entry], letter: i, link: true });
     } else addStroke({ pts: [[entry[0], -600], entry], letter: i, link: true });
-    for (const s of L.strokes) addStroke({ pts: s.map(P), letter: i });
+    for (const s of L.strokes) addStroke({ pts: s.map(P), letter: i, stub: isStub(s, L) });
     const own = segs.slice(-L.strokes.reduce((n, s) => n + s.length - 1, 0));
     for (const [cx, cy, rho] of CORNERS[L.id?.replace(/\d+$/, '')] ?? []) {
       const f = fillet(P([cx, cy]), own, half, rho); if (!f) { console.warn('no corner', L.id, cx, cy); continue; }

@@ -55,7 +55,7 @@ export function drawWorld(ctx, v, run, fx, t, opts = {}) {
   ctx.fillRect(v.x0 ?? 0, v.y0 ?? 0, v.w, v.h); ctx.restore();
 
   // Track: a slightly lighter bleed, then paper.
-  const visible = course.strokes.filter(st => { let a = 1e9, b = -1e9; for (const p of st.pts) { a = Math.min(a, p[1]); b = Math.max(b, p[1]); } return b > lo - TRACK_W && a < hi + TRACK_W; });
+  const visible = course.strokes.filter(st => !(opts.shapeOnly && (st.link || st.stub))).filter(st => { let a = 1e9, b = -1e9; for (const p of st.pts) { a = Math.min(a, p[1]); b = Math.max(b, p[1]); } return b > lo - TRACK_W && a < hi + TRACK_W; });
   const trace = st => { ctx.beginPath(); st.pts.forEach((p, i) => i ? ctx.lineTo(X(p[0]), Y(p[1])) : ctx.moveTo(X(p[0]), Y(p[1]))); };
   ctx.lineCap = ctx.lineJoin = 'round';
   ctx.strokeStyle = plate.bleed; ctx.lineWidth = (TRACK_W + 7) * s; for (const st of visible) { trace(st); ctx.stroke(); }
