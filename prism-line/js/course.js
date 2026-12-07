@@ -68,43 +68,49 @@ export function makeCourse() {
     } else addStroke({ pts: [[entry[0], -600], entry], letter: i, link: true });
     for (const s of L.strokes) addStroke({ pts: s.map(P), letter: i });
     const top = Math.max(exit[1], ...L.strokes.flat().map(p => P(p)[1]));
-    // Track runs on past the exit until the next letter links on.
     const rec = { index: i, alpha, ch: L.ch, start: prev ? prev.end : 0, end: exit[1], top, base, entry, exit, hazards: [], coins: [] };
     letters.push(rec);
     for (const h of L.hazards) {
-      if (h.t === 'spin') {
-        const at = P(h.at), sp = { t: 'spin', letter: i, wat: at, wlen: h.len * GRID, sp: h.sp, ph: h.ph - at[1] / BEAT * h.sp, fixed: true };
-        rec.hazards.push(sp); hazards.push(sp); continue;
+      if (h.t === 'rail') {
+        const [ax, ay] = P(h.a), [bx, by] = P(h.b), r = { ax, ay, bx, by, letter: i }; rails.push(r);
+        if (h.zone) {
+          // The zone covers the middle of the rail, and only where this stroke is the nearest
+          // track (so a stem that meets the diagonal at a junction is not part of the zone).
+          const len = by - ay, z = { t: 'zone', letter: i, rail: r, fy0: ay + len * .14, fy1: ay + len * .86 };
+          z.seg = segs.find(sg => Math.hypot(sg[0] - ax, sg[1] - ay) < 1 && Math.hypot(sg[2] - bx, sg[3] - by) < 1);
+          z.covers = (x, y) => y >= z.fy0 && y <= z.fy1 && Math.abs(x - railX(r, y)) < half && nearest(x, y) === z.seg;
+          r.zone = z; rec.hazards.push(z);
+        }
+        continue;
       }
-      const [ax, ay] = P(h.a), [bx, by] = P(h.b), r = { ax, ay, bx, by, letter: i }; rails.push(r);
-      if (h.zone) {
-        // The zone covers the middle of the rail, and only where this stroke is the nearest
-        // track (so a stem that meets the diagonal at a junction is not part of the zone).
-        const len = by - ay, z = { t: 'zone', letter: i, rail: r, fy0: ay + len * .14, fy1: ay + len * .86, fixed: true };
-        z.seg = segs.find(sg => Math.hypot(sg[0] - ax, sg[1] - ay) < 1 && Math.hypot(sg[2] - bx, sg[3] - by) < 1);
-        z.covers = (x, y) => y >= z.fy0 && y <= z.fy1 && Math.abs(x - railX(r, y)) < half && nearest(x, y) === z.seg;
-        r.zone = z; rec.hazards.push(z); hazards.push(z);
+      const w = { ...h, letter: i };
+      if (h.y !== undefined) { w.wy = base + h.y * GRID_Y; w.wx0 = gx(h.x0); w.wx1 = gx(h.x1); }
+      if (h.a) { w.wa = P(h.a); w.wb = P(h.b); }
+      if (h.at) { w.wat = P(h.at); w.wlen = h.len * GRID; }
+      if (h.t === 'block') { [w.wx, w.wy] = P([h.x, h.y]); }
+      // Phases are authored relative to your arrival; convert to an absolute clock offset.
+      const yy = w.wy ?? (w.wa ? (w.wa[1] + w.wb[1]) / 2 : w.wat?.[1]);
+      if (h.p) w.ph = h.ph - yy / BEAT / h.p;
+      if (h.t === 'spin') w.ph = h.ph - yy / BEAT * h.sp;
+      if (h.t === 'gate' || h.t === 'crush') w.spans = spans(w.wy, w.wx0, w.wx1);
+      if (h.t === 'cannon') {
+        // A cannon covers one span, the widest in its range.
+        const s = spans(w.wy, w.wx0, w.wx1).sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]))[0] ?? [0, 0];
+        w.span = s; w.wall = h.side === 'L' ? s[0] : s[1]; w.dir = h.side === 'L' ? 1 : -1;
       }
+      rec.hazards.push(w);
     }
-    rec.authoredCoins = L.coins.map(([x, yy]) => P([x, yy]));
+    hazards.push(...rec.hazards);
+    rec.coins = [...L.coins.map(c => ({ c, big: false })), ...(L.big ?? []).map(c => ({ c, big: true }))]
+      .map(({ c, big }) => { const [x, y] = P(c); return { x, y, big, letter: i, ch: L.ch }; });
+    coins.push(...rec.coins);
     nearCache = new Map();
     return rec;
-  }
-  /** Replaces a letter's rolled hazards (zones and the spinner stay). */
-  function setHazards(rec, list) {
-    const keep = rec.hazards.filter(h => h.fixed);
-    for (let k = hazards.length - 1; k >= 0; k--) if (hazards[k].letter === rec.index && !hazards[k].fixed) hazards.splice(k, 1);
-    for (const h of list) { h.letter = rec.index; hazards.push(h); }
-    rec.hazards = [...keep, ...list]; nearCache = new Map();
-  }
-  function setCoins(rec, list) {
-    rec.coins = list.map(([x, y]) => ({ x, y, letter: rec.index, ch: rec.ch }));
-    coins.push(...rec.coins);
   }
   /** Hazards that can matter while you are on letter i. */
   function near(i) {
     if (!nearCache.has(i)) nearCache.set(i, [i - 1, i, i + 1].flatMap(k => letters[k]?.hazards ?? []));
     return nearCache.get(i);
   }
-  return { strokes, letters, hazards, rails, coins, inside, spans, nearest, addLetter, setHazards, setCoins, near };
+  return { strokes, letters, hazards, rails, coins, inside, spans, nearest, addLetter, near };
 }

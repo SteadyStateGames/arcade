@@ -2,6 +2,7 @@ import { BEAT, DOT_R, HIT_R, WORLD_W, SPEED_A, SPEED_STEP, SPEED_MAX, RIDE_PULL,
 import { railAt, railX } from './course.js';
 import { hits } from './hazards.js';
 
+export const GIANT = 10; // a giant coin is worth this many
 /** Speed on the li-th letter of a run. */
 export const speedFor = li => Math.min(SPEED_MAX, SPEED_A + SPEED_STEP * li);
 
@@ -48,8 +49,8 @@ export class Run {
       if (h.t === 'gate' && Math.min(y0, this.y) < h.wy && Math.max(y0, this.y) >= h.wy && h.spans.some(s => this.x >= s[0] - HIT_R && this.x <= s[1] + HIT_R)) this.events.push({ gate: h.c });
     }
     for (let k = this.letter - 1; k <= this.letter + 1; k++) for (const coin of this.course.letters[k]?.coins ?? []) {
-      if (!this.collected.has(coin) && (coin.x - this.x) ** 2 + (coin.y - this.y) ** 2 < (DOT_R + 13) ** 2) {
-        this.collected.add(coin); this.coins++; this.events.push({ coin });
+      if (!this.collected.has(coin) && (coin.x - this.x) ** 2 + (coin.y - this.y) ** 2 < (DOT_R + (coin.big ? 22 : 13)) ** 2) {
+        this.collected.add(coin); this.coins += coin.big ? GIANT : 1; this.events.push({ coin });
       }
     }
     const L = this.current;

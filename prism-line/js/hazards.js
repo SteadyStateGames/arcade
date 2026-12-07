@@ -11,8 +11,8 @@ export function spinEnds(h, c) {
   const a = 2 * Math.PI * (c * h.sp + h.ph), dx = Math.cos(a) * h.wlen / 2, dy = Math.sin(a) * h.wlen / 2;
   return [h.wat[0] - dx, h.wat[1] - dy, h.wat[0] + dx, h.wat[1] + dy];
 }
-/** Jaw length from each wall; at full close the jaws meet. */
-export function crushReach(h, span, c) { return (span[1] - span[0]) / 2 * wave(c, h.p, h.ph) ** 1.6; }
+/** Jaw length from each wall; at full close the jaws meet, or leave h.gap open in the middle. */
+export function crushReach(h, span, c) { return Math.max(0, (span[1] - span[0] - (h.gap ?? 0)) / 2) * wave(c, h.p, h.ph) ** 1.6; }
 /** Shots currently in flight: their x and age in beats. */
 export function shots(h, c) {
   const out = [], width = h.span[1] - h.span[0] + 30;
@@ -46,6 +46,7 @@ export function hits(h, x, y0, y1, c, held, r = HIT_R) {
       if (Math.abs(y1 - h.wy) > 18 + r) return false;
       return h.spans.some(s => { if (x < s[0] - r || x > s[1] + r) return false; const reach = crushReach(h, s, c); return x < s[0] + reach + r || x > s[1] - reach - r; });
     }
+    case 'block': return Math.abs(x - h.wx) < h.w / 2 + r && Math.abs(y1 - h.wy) < h.h / 2 + r;
     case 'cannon': {
       if (Math.abs(y1 - h.wy) > 9 + r || matches(h.c, held)) return false;
       return shots(h, c).some(s => Math.abs(s.x - x) < 9 + r);

@@ -12,11 +12,11 @@ export const B = 2, N = WORLD_W / B + 1, DY = 4;
 export function startState(x) { const held = new Uint8Array(N); held[Math.round(x / B)] = 1; return { y: 0, held, free: new Uint8Array(N) }; }
 
 /** Sweep letter li from the given state to the letter's end. Returns the rows for alive() / bots. */
-export function sweep(course, li, start, speed, { finger = 900, margin = 5 } = {}) {
+export function sweep(course, li, start, speed, { finger = 900, margin = 5, shift = 0 } = {}) {
   const L = course.letters[li], hz = course.near(li), R = HIT_R + margin, reach = Math.ceil(finger * DY / speed / B);
   const ok = (x, y0, y1, isHeld) => {
     if (!course.inside(x, y1, R)) return false;
-    const c = y1 / BEAT;
+    const c = y1 / BEAT + shift;
     for (const h of hz) if (hits(h, x, y0, y1, c, isHeld, R) || (isHeld && h.t === 'zone' && (h.covers(x, y0) || h.covers(x, (y0 + y1) / 2)))) return false;
     return true;
   };

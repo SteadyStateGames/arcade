@@ -16,3 +16,18 @@ export function botStep(run) {
   if (!run.dead) run.scroll = row.y - run.oy; // land exactly on the row, as the proof does
   return true;
 }
+
+/** A scripted finger for treasure runs: follows world waypoints [x, y, held] in letter-grid
+ *  units, moving the finger at most `finger` units/s and dragging ahead/behind as needed. */
+export function waypointStep(run, plan, dt, finger = 700) {
+  const L = run.course.letters[plan.letter]; if (!L) return;
+  const pts = plan.pts.map(([gx, gy, held]) => [30 + gx * 34, L.base + gy * 19, held ?? true]);
+  plan.k ??= 0;
+  const [tx, ty, held] = pts[Math.min(plan.k, pts.length - 1)];
+  const dx = tx - run.x, dy = ty - run.y, d = Math.hypot(dx, dy), step = finger * dt;
+  if (d < 6 && plan.k < pts.length - 1) plan.k++;
+  // Finger motion is relative to the scroll line: oy changes by the world move minus the carry.
+  const k = d > step ? step / d : 1, wx = run.x + dx * k, wy = run.y + dy * k;
+  const carry = run.speed * dt, oy = held ? wy - (run.scroll + carry) : run.oy;
+  run.step(dt, held, wx, oy);
+}

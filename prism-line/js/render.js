@@ -67,13 +67,15 @@ export function drawWorld(ctx, v, run, fx, t, opts = {}) {
     else if (h.t === 'spin') drawSpin(ctx, h, X, Y, s, c);
     else if (h.t === 'crush') drawCrush(ctx, h, X, Y, s, c);
     else if (h.t === 'cannon') drawCannon(ctx, h, X, Y, s, c);
+    else if (h.t === 'block') drawBlock(ctx, h, X, Y, s, pat);
   }
 
   // Coins: stamped with their letter, spinning on their axis.
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const coin of course.coins) {
     if (run.collected.has(coin) || coin.y < lo || coin.y > hi) continue;
-    drawCoin(ctx, X(coin.x), Y(coin.y), 11 * s, t * 2.6 + coin.y * .013, coin.ch);
+    if (coin.big) drawCoin(ctx, X(coin.x), Y(coin.y), 21 * s, t * 1.8, '10');
+    else drawCoin(ctx, X(coin.x), Y(coin.y), 11 * s, t * 2.6 + coin.y * .013, coin.ch);
   }
 
   if (!opts.noPlayer) drawPlayer(ctx, run, fx, X, Y, s, t);
@@ -160,6 +162,13 @@ function drawCannon(ctx, h, X, Y, s, c) {
     ctx.globalAlpha = 1; ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(x, y, 12 * s, 8 * s, 0, 0, 7); ctx.fill();
     ctx.strokeStyle = INK.ink; ctx.lineWidth = 2.5 * s; ctx.stroke();
   }
+}
+
+/** A solid block: a piece of the wall plate standing in the track, with the same bleed edge. */
+function drawBlock(ctx, h, X, Y, s, pat) {
+  const x = X(h.wx - h.w / 2), y = Y(h.wy + h.h / 2), w = h.w * s, hh = h.h * s;
+  ctx.fillStyle = '#34416a'; ctx.beginPath(); ctx.roundRect(x - 3.5 * s, y - 3.5 * s, w + 7 * s, hh + 7 * s, 9 * s); ctx.fill();
+  ctx.fillStyle = pat; ctx.beginPath(); ctx.roundRect(x, y, w, hh, 6 * s); ctx.fill();
 }
 
 export function drawCoin(ctx, x, y, r, phase, ch) {

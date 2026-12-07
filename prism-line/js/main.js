@@ -1,6 +1,6 @@
 import { Generator } from './gen.js';
-import { Run } from './sim.js';
-import { botStep } from './bot.js';
+import { Run, GIANT } from './sim.js';
+import { botStep, waypointStep } from './bot.js';
 import { INK, WORLD_W } from './config.js';
 import { makeView, drawWorld, drawSplat, drawCoin } from './render.js';
 import { UI, drawHUD, drawHints, drawTitle, drawResult, drawPause } from './ui.js';
@@ -16,7 +16,7 @@ const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); }
 audio.sound = save.sound; audio.music = save.music;
 
 let v, state = 'title', run = null, gen = null, stateTime = 0, result = null, fx = freshFx();
-let autoplay = false, botBudget = 0, pointer = null, grabX = 0, grabFinger = 0, fingerX = 0, grabOy = 0, grabFingerY = 0, fingerY = 0, keys = new Set(), shake = 0;
+let autoplay = false, script = null, botBudget = 0, pointer = null, grabX = 0, grabFinger = 0, fingerX = 0, grabOy = 0, grabFingerY = 0, fingerY = 0, keys = new Set(), shake = 0;
 function freshFx() { return { trail: [], trailT: 0, flies: [], coinBump: 0, shownCoins: 0, letterSlide: 0, splat: null, squash: 0, lastX: null, cannons: new Map() }; }
 
 function resize() {
@@ -29,9 +29,9 @@ function resize() {
 window.addEventListener('resize', resize); resize();
 
 /** A new run: a fresh shuffle of letters with freshly rolled hazards. */
-function start(seed, keepRows = false) {
-  gen = new Generator(seed, { keepRows }); for (let i = 0; i < 3; i++) gen.next();
-  run = new Run(gen.course); fx = freshFx(); autoplay = false;
+function start(seed, keepRows = false, first = '') {
+  gen = new Generator(seed, { keepRows, first }); for (let i = 0; i < 3; i++) gen.next();
+  run = new Run(gen.course); fx = freshFx(); autoplay = false; script = null;
   state = 'ready'; stateTime = 0; result = null; audio.restartMusic();
 }
 const actions = {
@@ -98,8 +98,8 @@ function handleEvents() {
       fx.splat = { x: run.x, y: run.y, c: run.held ? INK.orange : INK.blue, age: 0, lobes: Array.from({ length: 9 }, () => Math.random()), drops: Array.from({ length: 7 }, (_, i) => { const a = i * .9 + Math.random() * .5, d = 34 + Math.random() * 26; return { x: Math.cos(a) * d, y: Math.sin(a) * d, r: 2 + Math.random() * 4 }; }) };
       state = 'dying'; stateTime = 0;
     } else if (e.coin) {
-      audio.play('coin'); const c = e.coin;
-      fx.flies.push({ x: v.ox + c.x * v.s, y: v.py - (c.y - run.scroll) * v.s, t: 0 });
+      const c = e.coin; audio.play(c.big ? 'alphabet' : 'coin');
+      fx.flies.push({ x: v.ox + c.x * v.s, y: v.py - (c.y - run.scroll) * v.s, t: 0, n: c.big ? GIANT : 1 });
     } else if (e.gate) audio.play('gate', e.gate);
   }
 }
@@ -122,6 +122,10 @@ function update(dt) {
     }
     // Keep three letters rolled ahead of you (about 10 ms each, at most one per frame).
     if (gen.course.letters.length < run.letter + 3) gen.next();
+    if (script) { // developer capture: a scripted human-speed finger (tools/gplay.mjs)
+      for (let k = 0; k < 4 && !run.dead; k++) waypointStep(run, script, dt / 4);
+      handleEvents(); return finishFx(dt);
+    }
     if (autoplay) { // developer playthrough: the proof bot plays, in its own 4-unit steps
       botBudget += run.speed * dt;
       while (botBudget >= 4 && !run.dead) { while (gen.course.letters.length < run.letter + 3) gen.next(); if (!botStep(run)) break; botBudget -= 4; }
@@ -149,7 +153,7 @@ function finishFx(dt) {
   fx.letterSlide = Math.max(0, fx.letterSlide - dt * 4.5);
   fx.coinBump = Math.max(0, fx.coinBump - dt * 5);
   for (const f of fx.flies) f.t += dt / .42;
-  for (const f of fx.flies) if (f.t >= 1 && !f.done) { f.done = true; fx.shownCoins++; fx.coinBump = 1; }
+  for (const f of fx.flies) if (f.t >= 1 && !f.done) { f.done = true; fx.shownCoins += f.n; fx.coinBump = 1; }
   fx.flies = fx.flies.filter(f => f.t < 1);
   shake = Math.max(0, shake - dt * 3);
   const progress = run ? Math.min(1, run.letter / 26) : 0;
@@ -168,7 +172,7 @@ function render(t) {
   for (const f of fx.flies) {
     const k = f.t * f.t * (3 - 2 * f.t), [tx, ty] = fx.coinTarget ?? [v.w - 40, 40];
     const x = f.x + (tx - f.x) * k, y = f.y + (ty - f.y) * k - Math.sin(f.t * Math.PI) * 60 * v.s;
-    drawCoin(ctx, x, y, (11 - 3 * k) * v.s, t * 14, '');
+    drawCoin(ctx, x, y, (f.n > 1 ? 21 - 10 * k : 11 - 3 * k) * v.s, t * 14, '');
   }
   if (state !== 'result') drawHUD(ctx, v, run, fx, ui, actions.pause);
   if (state === 'ready') drawHints(ctx, v, run);
@@ -185,4 +189,5 @@ function frame(now) {
 document.fonts.load('20px "Archivo Black"').finally(() => requestAnimationFrame(t => { last = t; frame(t); }));
 // Developer hook: the proof bot plays a seeded run, for playthrough captures.
 window.__prism = { get run() { return run; }, get state() { return state; }, get gen() { return gen; }, start, actions,
-  autoplay(seed = 1) { start(seed, true); autoplay = true; botBudget = 0; state = 'play'; run.started = true; } };
+  autoplay(seed = 1) { start(seed, true); autoplay = true; botBudget = 0; state = 'play'; run.started = true; },
+  script(first, plan) { start(1, false, first); script = { ...plan, k: 0 }; state = 'play'; run.started = true; } };
