@@ -241,7 +241,8 @@ function drawLaser(ctx, h, X, Y, s, c) {
       if (x1 <= x0) continue;
       ctx.lineCap = 'butt';
       if (lit) { ctx.strokeStyle = INK.pink; ctx.lineWidth = 10 * s; ctx.setLineDash([]); }
-      else { ctx.strokeStyle = INK.pink; ctx.lineWidth = 2 * s; ctx.setLineDash([2 * s, 7 * s]); ctx.globalAlpha = .35 + .65 * charge; }
+      else if (charge > 0) { ctx.strokeStyle = INK.pink; ctx.lineWidth = (2 + 4 * charge) * s; ctx.setLineDash([]); ctx.globalAlpha = Math.floor(charge * 9) % 2 ? .95 : .4; }
+      else { ctx.strokeStyle = INK.pink; ctx.lineWidth = 1.5 * s; ctx.setLineDash([]); ctx.globalAlpha = .22; }
       ctx.beginPath(); ctx.moveTo(X(x0), y); ctx.lineTo(X(x1), y); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
       if (lit) { ctx.strokeStyle = INK.paper; ctx.lineWidth = 2.5 * s; ctx.beginPath(); ctx.moveTo(X(x0), y); ctx.lineTo(X(x1), y); ctx.stroke(); }
     }
@@ -276,7 +277,7 @@ function drawDart(ctx, h, X, Y, s, run, t) {
     const lock = d.phase === 'lock', on = !lock || Math.floor(t * 14) % 2 === 0;
     ctx.strokeStyle = INK.pink; ctx.lineCap = 'butt';
     if (lock) { ctx.lineWidth = 6 * s; ctx.globalAlpha = on ? 1 : .45; ctx.setLineDash([]); }
-    else { ctx.lineWidth = 3.5 * s; ctx.globalAlpha = .8; ctx.setLineDash([8 * s, 8 * s]); }
+    else { ctx.lineWidth = 2.5 * s; ctx.globalAlpha = .55; ctx.setLineDash([]); }
     ctx.beginPath(); ctx.moveTo(hx, hy + 14 * s); ctx.lineTo(hx, py + 70 * s); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
     if (lock) { ctx.lineWidth = 4 * s; ctx.beginPath(); ctx.arc(hx, py, 18 * s, 0, 7); ctx.stroke(); }
   }

@@ -59,7 +59,7 @@ export function hits(h, x, y0, y1, c, held, r = HIT_R) {
       if (!(Math.min(y0, y1) < h.wy && Math.max(y0, y1) >= h.wy) || matches(h.c, held)) return false;
       return h.spans.some(s => x >= s[0] - r && x <= s[1] + r);
     }
-    case 'zone': return held && h.covers(x, y1);
+    case 'zone': return false; // zones carry you (sim.js); the sweep still plans to let go in them
     case 'saw': { const [sx, sy] = sawPos(h, c); return (x - sx) ** 2 + (y1 - sy) ** 2 < ((h.r ?? SAW_R) - 3 + r) ** 2; }
     case 'doorway': {
       if (Math.abs(y1 - h.wy) > h.thick / 2 + r) return false;
@@ -67,11 +67,11 @@ export function hits(h, x, y0, y1, c, held, r = HIT_R) {
     }
     case 'spin': { const e = spinEnds(h, c); return segDist2(x, y1, e[0], e[1], e[2], e[3]) < (7 + r) ** 2; }
     case 'crush': {
-      if (Math.abs(y1 - h.wy) > 18 + r) return false;
+      if (Math.abs(y1 - h.wy) > 15 + r) return false;
       return h.spans.some(s => { if (x < s[0] - r || x > s[1] + r) return false; const reach = crushReach(h, s, c); return x < s[0] + reach + r || x > s[1] - reach - r; });
     }
     case 'piston': {
-      if (Math.abs(y1 - h.wy) > 20 + r || x < h.span[0] - r || x > h.span[1] + r) return false;
+      if (Math.abs(y1 - h.wy) > 15 + r || x < h.span[0] - r || x > h.span[1] + r) return false;
       const reach = pistonReach(h, c); return h.side === 'L' ? x < h.span[0] + reach + r : x > h.span[1] - reach - r;
     }
     case 'laser': {

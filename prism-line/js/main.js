@@ -112,10 +112,16 @@ function handleEvents() {
   }
 }
 
+/** What killed you, in a word or two, for the result card. */
+function cause(run) {
+  const k = run.killer, col = k?.c === 'o' ? 'ORANGE' : 'BLUE';
+  return { wall: 'WALL', gate: `${col} BEAM`, cannon: `${col} SHOT`, saw: 'BLADE', spin: 'BLADE', crush: 'JAWS', piston: 'PISTON', laser: 'LASER',
+    slider: 'SLIDING BLOCK', block: 'BLOCK', pendulum: 'PENDULUM', wiper: 'SWEEPER', dart: 'DART', doorway: 'DOORWAY' }[run.reason] ?? '';
+}
 function finish() {
   const newBest = run.letter > save.best;
   save.coins += run.coins; if (newBest) save.best = run.letter; persist();
-  result = { score: run.letter, coins: run.coins, best: save.best, newBest, found };
+  result = { score: run.letter, coins: run.coins, best: save.best, newBest, found, cause: cause(run) };
   state = 'result'; stateTime = 0;
 }
 
@@ -139,8 +145,11 @@ function update(dt) {
       while (botBudget >= 4 && !run.dead) { while (gen.course.letters.length < run.letter + 3) gen.next(); if (!botStep(run)) break; botBudget -= 4; }
       handleEvents(); return finishFx(dt);
     }
-    const fixed = 1 / 240; let left = dt;
-    while (left > 1e-6 && state === 'play') { const d = Math.min(fixed, left); run.step(d, inp.held, Math.max(0, Math.min(WORLD_W, inp.x)), inp.oy); left -= d; if (run.dead) break; }
+    // Follow the finger's path through the frame, not its end point first: a fast drag round a bend
+    // must not cut across the wall.
+    run.frame(dt, inp.held, Math.max(0, Math.min(WORLD_W, inp.x)), inp.oy);
+    // A blue zone carries the dot along its rail; when it lets go, your finger picks up from there.
+    if (run.carried && pointer !== null) { grabX = run.x; grabFinger = fingerX; grabOy = run.oy; grabFingerY = fingerY; }
     handleEvents();
     // Cannon shots make a sound when they fire on screen.
     for (const h of run.course.hazards) if (h.t === 'cannon' && Math.abs(h.wy - run.scroll) < 700) {

@@ -17,7 +17,7 @@ export function sweep(course, li, start, speed, { finger = 900, margin = 5, shif
   const ok = (x, y0, y1, isHeld) => {
     if (!course.inside(x, y1, R)) return false;
     const c = y1 / BEAT + shift;
-    for (const h of hz) if (hits(h, x, y0, y1, c, isHeld, R) || (isHeld && h.t === 'zone' && (h.covers(x, y0) || h.covers(x, (y0 + y1) / 2)))) return false;
+    for (const h of hz) if (hits(h, x, y0, y1, c, isHeld, R) || (isHeld && h.t === 'zone' && (h.covers(x, y0) || h.covers(x, (y0 + y1) / 2) || h.covers(x, y1)))) return false;
     return true;
   };
   let { y, held, free } = start; const rows = []; let min = Infinity;

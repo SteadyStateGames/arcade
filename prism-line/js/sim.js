@@ -1,7 +1,9 @@
-import { BEAT, DOT_R, HIT_R, WORLD_W, SPEED_A, SPEED_STEP, SPEED_MAX, RIDE_PULL, AHEAD, BEHIND } from './config.js';
+import { TRACK_W, BEAT, DOT_R, HIT_R, WORLD_W, SPEED_A, SPEED_STEP, SPEED_MAX, RIDE_PULL, AHEAD, BEHIND } from './config.js';
 import { railAt, railX } from './course.js';
 import { hits } from './hazards.js';
 
+export const WALL_GIVE = 10;
+export const COLOUR_GRACE = .09; // seconds // how far into a wall you can brush and be pushed back
 export const GIANT = 10;     // a giant coin is worth this many
 export const PAIR_BONUS = 3; // both coins of a pair
 // Darts work on distance, like every other hazard: from DART_RANGE ahead of you a dart follows
@@ -26,10 +28,22 @@ export class Run {
   get clock() { return this.scroll / BEAT; }
   get speed() { return speedFor(this.letter); }
   get current() { return this.course.letters[this.letter]; }
+  /** One display frame of input: the dot follows the finger's path through the frame (in fixed
+   *  1/240 s steps), not its end point first, so a fast drag round a bend can't cut the corner. */
+  frame(dt, held, targetX, targetOy = this.oy) {
+    const x0 = this.x, oy0 = this.oy; let left = dt;
+    while (left > 1e-6 && !this.dead) {
+      const d = Math.min(1 / 240, left); left -= d; const k = 1 - left / dt;
+      this.step(d, held, x0 + (targetX - x0) * k, oy0 + (targetOy - oy0) * k);
+    }
+  }
   /** Advance by dt seconds. (targetX, targetOy) is where the finger has put the dot; only used while held. */
   step(dt, held, targetX, targetOy = this.oy) {
     if (this.dead) return;
-    if (held !== this.held) { this.held = held; this.events.push(held ? 'hold' : 'release'); }
+    // A blue zone is a tool: inside it the dot lets go and rides the rail even while you hold.
+    const zone = this.course.near(this.letter).find(h => h.t === 'zone' && h.covers(this.x, this.y));
+    this.carried = !!zone; if (zone) held = false;
+    if (held !== this.held) { this.held = held; this.switchedAt = this.time; this.events.push(held ? 'hold' : 'release'); }
     this.time += dt;
     const ty = Math.max(-BEHIND, Math.min(AHEAD, targetOy));
     const dy = this.speed * dt, dx = held ? targetX - this.x : 0, doy = held ? ty - this.oy : 0;
@@ -49,11 +63,16 @@ export class Run {
       }
     }
     this.x = Math.max(0, Math.min(WORLD_W, this.x));
-    if (!this.course.inside(this.x, this.y, HIT_R)) return this.die('wall');
+    if (!this.course.inside(this.x, this.y, HIT_R) && !this.graze()) return this.die('wall');
     const c = this.clock;
     for (const h of this.course.near(this.letter)) {
       if (h.t === 'dart') { if (this.dart(h, dt)) return this.die('dart', h); continue; }
-      if (hits(h, this.x, y0, this.y, c, this.held)) return this.die(h.t, h);
+      if (hits(h, this.x, y0, this.y, c, this.held)) {
+        // Colour grace: a beam or shot of the colour you just left (or just took) doesn't count
+        // for COLOUR_GRACE seconds after the switch.
+        if ((h.t === 'gate' || h.t === 'cannon') && this.time - (this.switchedAt ?? -9) < COLOUR_GRACE && !hits(h, this.x, y0, this.y, c, !this.held)) continue;
+        return this.die(h.t, h);
+      }
       if (h.t === 'gate' && Math.min(y0, this.y) < h.wy && Math.max(y0, this.y) >= h.wy && h.spans.some(s => this.x >= s[0] - HIT_R && this.x <= s[1] + HIT_R)) this.events.push({ gate: h.c });
     }
     for (let k = this.letter - 1; k <= this.letter + 1; k++) for (const coin of this.course.letters[k]?.coins ?? []) {
@@ -64,6 +83,18 @@ export class Run {
     }
     const L = this.current;
     if (L && this.y >= L.end) { this.letter++; this.events.push('letter'); }
+  }
+  /** Brushing a wall at an angle slides the dot along it instead of killing it. Running into a
+   *  wall ahead of you, or ploughing more than WALL_GIVE deep, is still a death. */
+  graze() {
+    const sg = this.course.nearest(this.x, this.y); if (!sg) return false;
+    const dx = sg[2] - sg[0], dy = sg[3] - sg[1], l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((this.x - sg[0]) * dx + (this.y - sg[1]) * dy) / l)) : 0;
+    const px = sg[0] + dx * t, py = sg[1] + dy * t, d = Math.hypot(this.x - px, this.y - py), lim = TRACK_W / 2 - HIT_R - .5;
+    if (d - lim > WALL_GIVE || d === 0) return false;
+    if ((this.y - py) / d > .72) return false; // a wall straight ahead (within ~45 degrees) still stops you dead
+    const nx = px + (this.x - px) * lim / d, ny = py + (this.y - py) * lim / d;
+    this.x = nx; this.oy += ny - this.y;
+    return this.course.inside(this.x, this.y, HIT_R);
   }
   /** Advance a dart; true if it hits you. */
   dart(h, dt) {

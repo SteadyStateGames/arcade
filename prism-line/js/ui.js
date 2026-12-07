@@ -221,6 +221,7 @@ export function drawResult(ctx, v, ui, r, actions, k) {
   const { s, ox } = v, y = card(ctx, v, 300, k), L = ox + 32 * s;
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = INK.ink; ctx.font = font(13 * s); ctx.fillText(r.newBest ? 'NEW BEST' : 'CLEARED', L, y + 40 * s);
+  if (r.cause) { ctx.textAlign = 'right'; ctx.fillStyle = INK.pink; ctx.fillText(r.cause, ox + (WORLD_W - 32) * s, y + 40 * s); ctx.textAlign = 'left'; }
   misprint(ctx, String(r.score), L - 4 * s, y + 140 * s, 104 * s);
   const rx = ox + (WORLD_W - 32) * s; ctx.textAlign = 'right'; ctx.fillStyle = INK.ink;
   ctx.font = font(30 * s); ctx.fillText(`+${r.coins}`, rx, y + 92 * s);
