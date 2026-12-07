@@ -9,9 +9,9 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>Pulse Drift</title>
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
-    <script type="module" crossorigin src="./assets/index-D0onwgy7.js"></script>
+    <script type="module" crossorigin src="./assets/index-DG2c_1in.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/preload-helper-BaNbYf_w.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-BDg1ynD-.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-DBr63p44.css">
   </head>
   <body>
     <main id="app">
@@ -51,7 +51,8 @@
         </section>
       </div>
       <button class="icon-button" id="pause" aria-label="Pause game" disabled>Ⅱ</button>
-      <footer><button id="dash" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2L4 14h7l-1 8 10-13h-7z" fill="currentColor"/></svg><span class="dash-title">DASH <strong id="dash-count">2 / 2</strong></span><span class="dash-meter" id="dash-fill" aria-hidden="true"></span></button></footer>
+      <div id="pad-editor" hidden><button class="primary" id="pad-done">Done</button><button class="text-button" id="pad-reset">Reset</button></div>
+      <footer id="dash-handle"><button id="dash" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2L4 14h7l-1 8 10-13h-7z" fill="currentColor"/></svg><span class="dash-title">DASH <strong id="dash-count">2 / 2</strong></span><span class="dash-meter" id="dash-fill" aria-hidden="true"></span></button></footer>
       <div id="joystick" aria-hidden="true" hidden><i id="joystick-knob"></i></div>
     </main>
     <dialog id="shop-dialog" aria-labelledby="shop-title">
@@ -83,13 +84,13 @@
     </dialog>
     <dialog id="settings-dialog" aria-labelledby="settings-title">
       <h2 id="settings-title">Settings</h2>
-      <label class="setting scale-setting"><span>Stick size <output id="pad-size-value" for="pad-size">100%</output></span><input type="range" id="pad-size" min="60" max="150" step="10" value="100" /></label>
-      <label class="setting scale-setting"><span>Stick height <output id="pad-height-value" for="pad-height">62%</output></span><input type="range" id="pad-height" min="30" max="85" step="1" value="62" /></label>
+      <div class="setting" id="control-style-row"><span>Controls</span><div class="board-tabs control-style" role="group" aria-label="Controls"><button data-style="auto" aria-pressed="true">Auto</button><button data-style="stick" aria-pressed="false">Stick</button><button data-style="touch" aria-pressed="false">Touch</button></div></div>
+      <div id="pad-settings"><label class="setting scale-setting"><span>Stick size <output id="pad-size-value" for="pad-size">100%</output></span><input type="range" id="pad-size" min="60" max="150" step="10" value="100" /></label>
+      <button class="secondary" id="adjust-pad">Adjust controls</button></div>
       <label class="setting">Music<input type="checkbox" id="music" checked /></label>
       <label class="setting">Music volume<input type="range" id="music-volume" min="0" max="100" value="35" /></label>
       <label class="setting">Sound effects<input type="checkbox" id="sound" checked /></label>
       <label class="setting">Effects volume<input type="range" id="volume" min="0" max="100" value="55" /></label>
-      <label class="setting">Dash on left (landscape)<input type="checkbox" id="swap-pad" /></label>
       <label class="setting">Reduced motion<input type="checkbox" id="motion" /></label>
       <button class="secondary" id="replay-tutorial">Replay tutorial</button>
       <button class="primary" data-close>Done</button>
