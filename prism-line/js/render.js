@@ -256,20 +256,25 @@ function drawWiper(ctx, h, X, Y, s, c) {
   ctx.fillStyle = INK.ink; ctx.beginPath(); ctx.arc(X(e[0]), Y(e[1]), 11 * s, 0, 7); ctx.fill();
 }
 
-/** Dart: a dart in its housing; while aiming, a dashed line shows where it will fly. */
+/** Dart: a dart in an ink mount. While it aims, a dashed pink line follows you; when it locks,
+ *  the line turns solid and blinks, with a ring where it will cross your height; then it fires. */
 function drawDart(ctx, h, X, Y, s, run, t) {
-  const d = run.darts?.get(h), hx = X(d && d.phase !== 'idle' ? d.col : h.wx), hy = Y(h.wy);
+  const d = run.darts?.get(h), hx = X(d && d.phase !== 'idle' ? d.col : h.wx), hy = Y(h.wy), py = Y(run.y);
   if (d && (d.phase === 'aim' || d.phase === 'lock')) {
-    ctx.strokeStyle = INK.pink; ctx.lineWidth = (d.phase === 'lock' ? 3 : 2) * s; ctx.setLineDash(d.phase === 'lock' ? [] : [4 * s, 8 * s]);
-    ctx.globalAlpha = d.phase === 'lock' ? .9 : .6; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx, Y(run.y - 260)); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+    const lock = d.phase === 'lock', on = !lock || Math.floor(t * 14) % 2 === 0;
+    ctx.strokeStyle = INK.pink; ctx.lineCap = 'butt';
+    if (lock) { ctx.lineWidth = 6 * s; ctx.globalAlpha = on ? 1 : .45; ctx.setLineDash([]); }
+    else { ctx.lineWidth = 3.5 * s; ctx.globalAlpha = .8; ctx.setLineDash([8 * s, 8 * s]); }
+    ctx.beginPath(); ctx.moveTo(hx, hy + 14 * s); ctx.lineTo(hx, py + 70 * s); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+    if (lock) { ctx.lineWidth = 4 * s; ctx.beginPath(); ctx.arc(hx, py, 18 * s, 0, 7); ctx.stroke(); }
   }
+  if (d?.phase === 'done') return;
+  // Mount, drawn where the dart sits (it slides along the mount to follow your column).
+  ctx.fillStyle = INK.ink; ctx.beginPath(); ctx.roundRect(X(h.wx) - 36 * s, hy - 13 * s, 72 * s, 12 * s, 5 * s); ctx.fill();
   const dy = d && d.phase === 'fly' ? Y(d.y) : hy;
-  if (!d || d.phase !== 'done') {
-    ctx.fillStyle = INK.ink; ctx.beginPath(); ctx.moveTo(hx, dy + 18 * s); ctx.lineTo(hx - 9 * s, dy - 6 * s); ctx.lineTo(hx + 9 * s, dy - 6 * s); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = INK.pink; ctx.beginPath(); ctx.moveTo(hx, dy + 12 * s); ctx.lineTo(hx - 5 * s, dy - 3 * s); ctx.lineTo(hx + 5 * s, dy - 3 * s); ctx.closePath(); ctx.fill();
-    if (d?.phase === 'fly') { ctx.fillStyle = INK.pink; ctx.globalAlpha = .4; ctx.fillRect(hx - 2 * s, dy - 46 * s, 4 * s, 40 * s); ctx.globalAlpha = 1; }
-  }
-  void t;
+  if (d?.phase === 'fly') { ctx.fillStyle = INK.pink; ctx.globalAlpha = .45; ctx.fillRect(hx - 3 * s, dy - 70 * s, 6 * s, 62 * s); ctx.globalAlpha = 1; }
+  ctx.fillStyle = INK.ink; ctx.beginPath(); ctx.moveTo(hx, dy + 26 * s); ctx.lineTo(hx - 13 * s, dy - 8 * s); ctx.lineTo(hx + 13 * s, dy - 8 * s); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = INK.pink; ctx.beginPath(); ctx.moveTo(hx, dy + 17 * s); ctx.lineTo(hx - 7 * s, dy - 4 * s); ctx.lineTo(hx + 7 * s, dy - 4 * s); ctx.closePath(); ctx.fill();
 }
 
 export function drawCoin(ctx, x, y, r, phase, stamp = true) {

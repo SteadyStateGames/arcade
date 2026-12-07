@@ -2,7 +2,7 @@
 // Used by the tests and the developer autoplay to prove a rolled course can be played.
 import { B, N, canGo, depthOf } from './reach.js';
 
-export function botStep(run) {
+export function botStep(run, { react = 0 } = {}) {
   const L = run.course.letters[run.letter]; if (!L?.rows) return false;
   const row = L.rows.find(r => r.y > run.y + .01);
   if (!row) { run.step(.5 / run.speed, run.held, run.x); return true; } // float dust at the letter's end
@@ -11,7 +11,7 @@ export function botStep(run) {
   // Darts react to you, so the sweep cannot plan for them: once one has locked its aim, its column
   // is off limits (any cell still alive outside it reaches the end just the same).
   let al = row.alive, depth = row.depth ??= depthOf(row.alive);
-  const locked = [...run.darts.values()].filter(d => (d.phase === 'lock' || d.phase === 'fly') && d.y > run.y - 40);
+  const locked = [...run.darts.values()].filter(d => (d.phase === 'lock' || d.phase === 'fly') && d.y > run.y - 40 && run.time - d.lockAt >= react);
   if (locked.length) {
     const m = row.alive.slice(); for (let k = 0; k < N; k++) if (locked.some(d => Math.abs(k * B - d.col) < 36)) m[k] = 0;
     if (m.some(Boolean)) { al = m; depth = depthOf(m); }

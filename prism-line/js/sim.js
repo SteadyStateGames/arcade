@@ -7,7 +7,9 @@ export const PAIR_BONUS = 3; // both coins of a pair
 // Darts work on distance, like every other hazard: from DART_RANGE ahead of you a dart follows
 // your column, at DART_LOCK it freezes its aim (the warning line), at DART_FIRE it flies straight
 // down at DART_SPEED. Step out of the line between the lock and the shot.
-export const DART_RANGE = 360, DART_LOCK = 270, DART_FIRE = 170, DART_SPEED = 900;
+export const DART_RANGE = 420, DART_LOCK = 340, DART_FIRE = 170, DART_SPEED = 700;
+/** Seconds from a dart locking to reaching you, at a given speed (at least half a second at top speed). */
+export const dartWarning = v => (DART_LOCK - DART_FIRE) / v + DART_FIRE / (DART_SPEED + v);
 /** Speed on the li-th letter of a run. */
 export const speedFor = li => Math.min(SPEED_MAX, SPEED_A + SPEED_STEP * li);
 
@@ -68,7 +70,7 @@ export class Run {
     let d = this.darts.get(h);
     const dist = h.wy - this.y;
     if (!d) { if (dist > DART_RANGE || dist < DART_FIRE) return false; d = { phase: 'aim', col: this.x, y: h.wy }; this.darts.set(h, d); }
-    if (d.phase === 'aim') { d.col += Math.max(-700 * dt, Math.min(700 * dt, this.x - d.col)); if (dist <= DART_LOCK) d.phase = 'lock'; }
+    if (d.phase === 'aim') { d.col += Math.max(-700 * dt, Math.min(700 * dt, this.x - d.col)); if (dist <= DART_LOCK) { d.phase = 'lock'; d.lockAt = this.time; } }
     else if (d.phase === 'lock') { if (dist <= DART_FIRE) d.phase = 'fly'; }
     else if (d.phase === 'fly') {
       d.y -= DART_SPEED * dt;

@@ -1,4 +1,16 @@
-import { TRACK_W, GRID, GRID_Y, LETTER_X, LINK, WORLD_W, BEAT } from './config.js';
+import { TRACK_W, GRID, GRID_Y, LETTER_X, LINK, WORLD_W, BEAT, SPEED_MAX } from './config.js';
+import { sawPos, pendulumBob, wiperEnds, pistonReach, crushReach } from './hazards.js';
+
+export const MAX_TIP = 450;
+const TIPPED = { saw: w => sawPos(w, 0), slider: w => sawPos(w, 0), pendulum: 1, wiper: 1, piston: 1, crush: 1 };
+/** Fastest speed of a hazard's dangerous part, in world units per beat, for a period of p beats. */
+function tipPerBeat(w) {
+  const pos = { saw: k => sawPos(w, k), slider: k => sawPos(w, k), pendulum: k => pendulumBob(w, k), wiper: k => wiperEnds(w, k).slice(2),
+    piston: k => [pistonReach(w, k), 0], crush: k => [crushReach(w, w.spans[0] ?? [0, 0], k), 0] }[w.t];
+  let best = 0; const d = .002;
+  for (let k = 0; k < 1; k += d) { const a = pos(k), b = pos(k + d); best = Math.max(best, Math.hypot(b[0] - a[0], b[1] - a[1]) / d); }
+  return best;
+}
 
 const gx = x => LETTER_X + x * GRID;
 export const segDist2 = (x, y, ax, ay, bx, by) => {
@@ -99,6 +111,13 @@ export function makeCourse() {
         // A cannon covers one span, the widest in its range.
         const s = spans(w.wy, w.wx0, w.wx1).sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]))[0] ?? [0, 0];
         w.span = s; w.wall = h.side === 'L' ? s[0] : s[1]; w.dir = h.side === 'L' ? 1 : -1;
+      }
+      // Speed limit: nothing moving may cross the screen faster than MAX_TIP units/s at top speed
+      // (fast blades read as unfair even when they are passable). Slow the period if needed; the
+      // authored state at your arrival stays the same.
+      if (h.p && TIPPED[h.t] && h.t !== 'cannon' && h.t !== 'laser') {
+        const tip1 = tipPerBeat({ ...w, p: 1, ph: 0 }), pMin = tip1 * SPEED_MAX / BEAT / MAX_TIP;
+        if (pMin > h.p) { w.p = Math.ceil(pMin * 10) / 10; w.ph = h.ph - yy / BEAT / w.p; }
       }
       rec.hazards.push(w);
     }

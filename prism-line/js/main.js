@@ -204,5 +204,5 @@ function frame(now) {
 document.fonts.load('20px "Archivo Black"').finally(() => requestAnimationFrame(t => { last = t; frame(t); }));
 // Developer hook: the proof bot plays a seeded run, for playthrough captures.
 window.__prism = { get run() { return run; }, get state() { return state; }, get gen() { return gen; }, start, actions,
-  autoplay(seed = 1) { start(seed, true); autoplay = true; botBudget = 0; state = 'play'; run.started = true; },
+  autoplay(seed = 1, first = []) { start(seed, true, first); autoplay = true; botBudget = 0; state = 'play'; run.started = true; },
   script(first, plan) { start(1, false, first); script = { ...plan, k: 0 }; state = 'play'; run.started = true; } };

@@ -56,7 +56,7 @@ export const RECIPES = {
       coins: [...coinArc(5, 14, 3.6, 12.5, 200, 240, 2), ...coinArc(5, 14, 3.6, 12.5, 300, 340, 2), ...coins([2, 18], [3, 22], 2)],
       pairs: [pair(14, 0.4, 9.6)] },
     { name: 'Axis pistons',
-      hazards: [gate('b', 8, -9, 5), cannon('b', 8, 'R', 5, 99, 2.6), piston(14, 'L', -9, 99, .4, 3), piston(14, 'R', -9, 99, .4, 3, .5), gate('o', 19, 5, 99), gate('b', 23)],
+      hazards: [gate('b', 8, -9, 5), cannon('b', 8, 'R', 5, 99, 2.6), piston(14, 'L', -9, 99, .4, 3), piston(14, 'R', -9, 99, .4, 3, .5), gate('o', 18.5, 5, 99), gate('b', 23)],
       coins: [...coins([2.2, 6], [1.6, 10], 2), ...coins([7.8, 6], [8.4, 10], 2), ...coins([3.5, 14], [6.5, 14], 3)] },
     { name: 'Swinging axis',
       hazards: [cannon('b', 7, 'L', -9, 5, 2.6), saw([9.9, 6], [9.9, 11], 3.4), pendulum([5, 21], 130, 55, 3.4), gate('b', 22)],

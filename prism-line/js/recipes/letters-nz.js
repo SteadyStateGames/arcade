@@ -11,7 +11,7 @@ export const RECIPES = {
     hazards: [piston(5, 'R', -9, 99, .36, 3), piston(9.5, 'L', -9, 99, .36, 3, .5), laser(20.5, -9, 3.4, null), cannon('b', 20.5, 'R', 5.5, 99, 2.6)],
     coins: [...coins([1.8, 2], [1.8, 11], 4), ...coinArc(5, 20.5, 3.4, 7.5, -60, 60, 4)] }],
   Q: [{ name: 'Dart over the ring',
-    hazards: [laser(9, -9, 99, 1.98, 76, 3.2, 0), gate('b', 4.5, -9, 99), dart(5, 23)],
+    hazards: [laser(8.5, -9, 99, 1.98, 76, 3.2, 0), gate('b', 4.5, -9, 99), dart(5, 28)],
     coins: [...coins([8.6, 1], [7, 4.4], 3), ...coinArc(5, 14.5, 3.4, 12, 160, 200, 3), ...coinArc(5, 14.5, 3.4, 12, 60, 120, 3)] }],
   R: [{ name: 'Swing in the bowl',
     hazards: [rail([8.4, 2.2], [4.8, 14.5]), piston(8, 'L', -9, 3.4, .42, 3), cannon('b', 8, 'R', 5, 99, 2.6), laser(22, -9, 3.4, 1.8, 76, 3.2, .5), pendulum([8.2, 27], 120, 50, 3.2, .25)],

@@ -37,8 +37,8 @@ export const slider = (a, b, w = 64, h = 36, p = 3.6, ph = 0) => ({ t: 'slider',
 export const pendulum = (at, len, amp = 55, p = 3.2, ph = 0) => ({ t: 'pendulum', at, len, amp, p, ph });
 /** Arm swinging from a pivot on the wall, `base` ± `amp` degrees (0 = pointing right, 90 = up). */
 export const wiper = (at, len, base, amp, p = 3.2, ph = 0) => ({ t: 'wiper', at, len, base, amp, p, ph });
-/** Dart: as you approach it follows your column, then freezes its aim (a warning line) 270 units
- *  ahead of you and fires straight down at 170. Keep other hazards out of the 360 units below it. Step aside. The only hazard that reacts to you. */
+/** Dart: as you approach it follows your column, then freezes its aim (a warning line) 340 units
+ *  ahead of you and fires straight down at 170. Keep other hazards out of the 420 units below it. Step aside. The only hazard that reacts to you. */
 export const dart = (x, y) => ({ t: 'dart', x, y });
 
 export const coins = (a, b, n) => Array.from({ length: n }, (_, i) => { const k = n === 1 ? .5 : i / (n - 1); return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; });
