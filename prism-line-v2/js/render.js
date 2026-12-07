@@ -21,7 +21,7 @@ export function makeView(w, h, dpr, safeTop, safeBottom) {
 }
 
 export function drawWorld(ctx, v, run, fx, t, opts = {}) {
-  const { s, ox, py } = v, cam = run.y + (fx.camKick || 0);
+  const { s, ox, py } = v, cam = run.scroll + (fx.camKick || 0);
   const X = x => ox + x * s, Y = y => py - (y - cam) * s;
   const lo = cam - (v.h - py) / s - 60, hi = cam + py / s + 60;
   const course = run.course, c = run.clock;
@@ -38,6 +38,13 @@ export function drawWorld(ctx, v, run, fx, t, opts = {}) {
   ctx.strokeStyle = '#34416a'; ctx.lineWidth = (TRACK_W + 7) * s; for (const st of visible) { trace(st); ctx.stroke(); }
   ctx.strokeStyle = INK.paper; ctx.lineWidth = TRACK_W * s; for (const st of visible) { trace(st); ctx.stroke(); }
 
+  // Blue zones: a blue wash over the part of a rail you must ride with your finger off.
+  ctx.lineCap = 'round';
+  for (const r of course.rails) {
+    const z = r.zone; if (!z || z.fy1 < lo || z.fy0 > hi) continue;
+    ctx.strokeStyle = '#c4d9ee'; ctx.lineWidth = (TRACK_W - 12) * s;
+    ctx.beginPath(); ctx.moveTo(X(railX(r, z.fy0)), Y(z.fy0)); ctx.lineTo(X(railX(r, z.fy1)), Y(z.fy1)); ctx.stroke();
+  }
   // Rails: dotted blue guides; the dots you are riding turn solid ink.
   for (const r of course.rails) {
     if (r.by < lo || r.ay > hi) continue;
@@ -183,7 +190,7 @@ function drawPlayer(ctx, run, fx, X, Y, s, t) {
 /** Ink splat where the dot died: a lobed blob plus droplets, in the dot's colour. */
 export function drawSplat(ctx, v, run, fx) {
   const sp = fx.splat; if (!sp) return;
-  const { s, ox, py } = v, cam = run.y, x = ox + sp.x * s, y = py - (sp.y - cam) * s, k = Math.min(1, sp.age / .16);
+  const { s, ox, py } = v, cam = run.scroll, x = ox + sp.x * s, y = py - (sp.y - cam) * s, k = Math.min(1, sp.age / .16);
   ctx.fillStyle = sp.c;
   ctx.beginPath();
   for (let i = 0; i <= 28; i++) { const a = i / 28 * Math.PI * 2, rr = (16 + sp.lobes[i % sp.lobes.length] * 14) * s * k; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }

@@ -1,10 +1,10 @@
 // World units: the course is 400 wide; y grows upward (the direction you travel).
 export const WORLD_W = 400;
-export const TRACK_W = 78;          // track (paper) width
+export const TRACK_W = 104;         // track (paper) width
 export const DOT_R = 14;            // drawn dot radius
 export const HIT_R = 9;             // forgiving collision radius
-export const GRID = 32;             // one letter-grid unit in world units
-export const LETTER_X = 40;         // left edge of the 10-unit letter box
+export const GRID = 34;            // one letter-grid unit in world units
+export const LETTER_X = 30;        // left edge of the 10-unit letter box
 export const LINK = 240;            // connector length between letters
 export const BEAT = 100;            // hazards run on a distance clock: one beat per 100 units travelled
 export const SHOT_SPEED = 120;      // cannon shots, units per beat
@@ -26,3 +26,5 @@ export const INK = {
   yellow: '#ffd23f',
   yellowDeep: '#e0a21a',
 };
+export const AHEAD = 300;           // how far ahead of the scroll line you can drag the dot
+export const BEHIND = 110;          // and how far behind it

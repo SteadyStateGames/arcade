@@ -16,7 +16,7 @@ audio.sound = save.sound; audio.music = save.music;
 
 const courses = new Map(), courseFrom = i => { if (!courses.has(i)) courses.set(i, buildCourse(i)); return courses.get(i); };
 let v, state = 'title', run = null, sel = 0, lap = 1, stateTime = 0, result = null, fx = freshFx();
-let pointer = null, grabX = 0, grabFinger = 0, fingerX = 0, keys = new Set(), shake = 0;
+let autoplay = null, pointer = null, grabX = 0, grabFinger = 0, fingerX = 0, grabOy = 0, grabFingerY = 0, fingerY = 0, keys = new Set(), shake = 0;
 function freshFx() { return { trail: [], trailT: 0, flies: [], coinBump: 0, shownCoins: 0, letterSlide: 0, splat: null, squash: 0, lastX: null, cannons: new Map() }; }
 
 function resize() {
@@ -44,17 +44,19 @@ const actions = {
   pause: () => { if (state === 'play' || state === 'ready') { state = 'paused'; release(); } },
 };
 
+/** How far the dot may be dragged ahead of / behind the scroll line on this screen. */
+function limits() { const lo = -Math.min(110, (v.h - v.py) / v.s - 40), hi = Math.min(300, (v.py - v.safeTop) / v.s - 130); return [lo, hi]; }
 function release() { pointer = null; keys.clear(); }
 canvas.addEventListener('pointerdown', e => {
   e.preventDefault(); audio.unlock();
   const b = ui.hit(e.clientX, e.clientY);
   if (b && (state !== 'play' || b.id === 'pause')) { ui.pressed = b.id; canvas.setPointerCapture(e.pointerId); return; }
   if ((state === 'play' || state === 'ready') && pointer === null) {
-    pointer = e.pointerId; grabX = run.x; grabFinger = fingerX = e.clientX; canvas.setPointerCapture(e.pointerId);
+    pointer = e.pointerId; grabX = run.x; grabFinger = fingerX = e.clientX; grabOy = run.oy; grabFingerY = fingerY = e.clientY; canvas.setPointerCapture(e.pointerId);
     if (state === 'ready') { state = 'play'; run.started = true; save.runs++; persist(); }
   }
 });
-canvas.addEventListener('pointermove', e => { if (e.pointerId === pointer) fingerX = e.clientX; });
+canvas.addEventListener('pointermove', e => { if (e.pointerId === pointer) { fingerX = e.clientX; fingerY = e.clientY; } });
 const up = e => {
   if (ui.pressed) { const b = ui.hit(e.clientX, e.clientY), id = ui.pressed; ui.pressed = null; if (b && b.id === id) b.action?.(); }
   if (e.pointerId === pointer) pointer = null;
@@ -62,7 +64,7 @@ const up = e => {
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', e => { ui.pressed = null; if (e.pointerId === pointer) pointer = null; });
 window.addEventListener('keydown', e => {
   if (e.code === 'Escape' || e.code === 'KeyP') return actions.pause();
-  if (['Space', 'ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD'].includes(e.code)) {
+  if (['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyA', 'KeyD', 'KeyW', 'KeyS'].includes(e.code)) {
     e.preventDefault(); audio.unlock();
     if (state === 'ready') { state = 'play'; run.started = true; }
     keys.add(e.code);
@@ -75,12 +77,14 @@ window.addEventListener('blur', () => actions.pause());
 
 let keyX = null;
 function input(dt) {
-  if (pointer !== null) { keyX = null; return { held: true, x: grabX + (fingerX - grabFinger) / v.s }; }
+  if (pointer !== null) { keyX = null; return { held: true, x: grabX + (fingerX - grabFinger) / v.s, oy: grabOy - (fingerY - grabFingerY) / v.s }; }
   if (keys.size) {
     keyX ??= run.x; const dir = (keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0);
-    keyX = Math.max(0, Math.min(WORLD_W, keyX + dir * 520 * dt)); return { held: true, x: keyX };
+    keyX = Math.max(0, Math.min(WORLD_W, keyX + dir * 520 * dt));
+    const vdir = (keys.has('ArrowUp') || keys.has('KeyW') ? 1 : 0) - (keys.has('ArrowDown') || keys.has('KeyS') ? 1 : 0);
+    return { held: true, x: keyX, oy: run.oy + vdir * 420 * dt };
   }
-  keyX = null; return { held: false, x: run.x };
+  keyX = null; return { held: false, x: run.x, oy: run.oy };
 }
 
 function handleEvents() {
@@ -96,7 +100,7 @@ function handleEvents() {
     } else if (e === 'alphabet') { audio.play('alphabet'); }
     else if (e.coin !== undefined) {
       audio.play('coin'); const c = run.course.coins[e.coin];
-      fx.flies.push({ x: v.ox + c.x * v.s, y: v.py - (c.y - run.y) * v.s, t: 0 });
+      fx.flies.push({ x: v.ox + c.x * v.s, y: v.py - (c.y - run.scroll) * v.s, t: 0 });
     } else if (e.gate) audio.play('gate', e.gate);
   }
 }
@@ -114,19 +118,35 @@ function update(dt) {
   stateTime += dt;
   if (state === 'play' && run) {
     const inp = input(dt);
-    if (pointer !== null || keys.size) { const cx = Math.max(0, Math.min(WORLD_W, inp.x)); if (inp.x !== cx && pointer !== null) { grabFinger += (inp.x - cx) * v.s; } }
+    if (pointer !== null) {
+      // Past an edge, re-anchor the grab so moving back responds at once.
+      const cx = Math.max(0, Math.min(WORLD_W, inp.x)); if (inp.x !== cx) grabFinger += (inp.x - cx) * v.s;
+      const lim = limits(), cy = Math.max(lim[0], Math.min(lim[1], inp.oy)); if (inp.oy !== cy) { grabFingerY -= (inp.oy - cy) * v.s; inp.oy = cy; }
+    }
+    if (autoplay) { // developer playthrough: follow a solver route in its own 4-unit steps
+      let budget = run.speed * dt;
+      while (budget > 0 && !run.dead && !run.done) {
+        const st = autoplay.find(r => r.y > run.y + .01); if (!st) break;
+        const d = Math.min(st.y - run.y, budget); run.step(d / run.speed, st.held, st.held ? run.x + (st.x - run.x) * Math.min(1, d / Math.max(1e-6, st.y - run.y)) : run.x); budget -= d;
+      }
+      handleEvents(); if (run.done && state === 'play') { state = 'complete'; stateTime = 0; }
+      return finishFx(dt);
+    }
     const fixed = 1 / 240; let left = dt;
-    while (left > 1e-6 && state === 'play') { const d = Math.min(fixed, left); run.step(d, inp.held, Math.max(0, Math.min(WORLD_W, inp.x))); left -= d; if (run.dead || run.done) break; }
+    while (left > 1e-6 && state === 'play') { const d = Math.min(fixed, left); run.step(d, inp.held, Math.max(0, Math.min(WORLD_W, inp.x)), inp.oy); left -= d; if (run.dead || run.done) break; }
     handleEvents();
     if (run.done && state === 'play') { state = 'complete'; stateTime = 0; }
     // Cannon shots make a sound when they fire on screen.
-    for (const h of run.course.hazards) if (h.t === 'cannon' && Math.abs(h.wy - run.y) < 700) {
+    for (const h of run.course.hazards) if (h.t === 'cannon' && Math.abs(h.wy - run.scroll) < 700) {
       const since = cannonTiming(h, run.clock).since, prev = fx.cannons.get(h); fx.cannons.set(h, since);
       if (prev !== undefined && since < prev && h.wy > run.y - 40) audio.play('shot');
     }
   }
+  finishFx(dt);
+}
+function finishFx(dt) {
   if (state === 'dying') { fx.splat.age += dt; if (stateTime > .95) finish(false); }
-  if (state === 'complete') { run.y += run.speed * dt; if (stateTime > 1.4) finish(true); }
+  if (state === 'complete') { run.scroll += run.speed * dt; if (stateTime > 1.4) finish(true); }
   // Effects.
   if (run && (state === 'play' || state === 'ready')) {
     fx.trailT += dt; if (fx.trailT > .028) { fx.trailT = 0; fx.trail.unshift({ x: run.x, y: run.y, c: run.held ? INK.orange : INK.blue }); fx.trail.length = Math.min(fx.trail.length, 9); }
@@ -172,6 +192,7 @@ function frame(now) {
 document.fonts.load('20px "Archivo Black"').finally(() => requestAnimationFrame(t => { last = t; frame(t); }));
 // Developer hook for screenshots: freeze a frame partway through a letter.
 window.__prism = { get run() { return run; }, get state() { return state; }, start, actions,
-  peek(i, frac, held = true) { start(i); const L = run.course.letters[0]; run.y = L.start + (L.top - L.start) * frac; const sp = run.course.spans(run.y); run.x = sp.length ? (sp[0][0] + sp[0][1]) / 2 : 200; run.held = held; state = 'peek'; },
-  shot(i, frac) { this.peek(i, frac); state = 'play'; run.started = true; } };
+  peek(i, frac, held = true) { start(i); const L = run.course.letters[0]; run.scroll = L.start + (L.top - L.start) * frac; const sp = run.course.spans(run.y); run.x = sp.length ? (sp[0][0] + sp[0][1]) / 2 : 200; run.held = held; state = 'peek'; },
+  shot(i, frac) { this.peek(i, frac); state = 'play'; run.started = true; },
+  autoplay(route, from = 0) { start(from); autoplay = route; state = 'play'; run.started = true; } };
 void DOT_R;

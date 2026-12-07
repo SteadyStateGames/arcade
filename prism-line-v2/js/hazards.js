@@ -36,9 +36,10 @@ const matches = (colour, held) => (colour === 'o') === held;
 export function hits(h, x, y0, y1, c, held, r = HIT_R) {
   switch (h.t) {
     case 'gate': {
-      if (!(y0 < h.wy && y1 >= h.wy) || matches(h.c, held)) return false;
+      if (!(Math.min(y0, y1) < h.wy && Math.max(y0, y1) >= h.wy) || matches(h.c, held)) return false;
       return h.spans.some(s => x >= s[0] - r && x <= s[1] + r);
     }
+    case 'zone': return held && h.covers(x, y1);
     case 'saw': { const [sx, sy] = sawPos(h, c); return (x - sx) ** 2 + (y1 - sy) ** 2 < (SAW_R - 3 + r) ** 2; }
     case 'spin': { const e = spinEnds(h, c); return segDist2(x, y1, e[0], e[1], e[2], e[3]) < (7 + r) ** 2; }
     case 'crush': {

@@ -10,7 +10,7 @@ export const segDist2 = (x, y, ax, ay, bx, by) => {
 
 /** Lays the alphabet out bottom to top, linked by smooth connectors. Pure data: no randomness. */
 export function buildCourse(from = 0) {
-  const strokes = [], letters = [], hazards = [], rails = [], coins = [];
+  const strokes = [], letters = [], hazards = [], rails = [], coins = [], zones = [];
   let y = 0, prevExit = null;
   const runway = 520;
   for (let i = from; i < LETTERS.length; i++) {
@@ -55,6 +55,13 @@ export function buildCourse(from = 0) {
     for (const s of list) if (segDist2(x, y, s[0], s[1], s[2], s[3]) <= lim) return true;
     return false;
   };
+  /** The track segment whose centre line is closest to (x, y). */
+  const nearest = (x, y) => {
+    const list = bins.get(Math.floor(y / BIN)); if (!list) return null;
+    let best = null, d = Infinity;
+    for (const sg of list) { const e = segDist2(x, y, sg[0], sg[1], sg[2], sg[3]); if (e < d) { d = e; best = sg; } }
+    return best;
+  };
   /** Open spans of track across the row at height y. */
   const spans = (y, x0 = -1e9, x1 = 1e9) => {
     const out = []; let start = null;
@@ -79,9 +86,19 @@ export function buildCourse(from = 0) {
       const s = sp.sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]))[0] ?? [0, 0];
       h.span = s; h.wall = h.side === 'L' ? s[0] : s[1]; h.dir = h.side === 'L' ? 1 : -1;
     }
-    if (h.t === 'rail') rails.push({ ax: h.wa[0], ay: h.wa[1], bx: h.wb[0], by: h.wb[1], letter: h.letter });
+    if (h.t === 'rail') {
+      const r = { ax: h.wa[0], ay: h.wa[1], bx: h.wb[0], by: h.wb[1], letter: h.letter }; rails.push(r);
+      if (h.zone) {
+        // The zone covers the middle of the rail, and only where this stroke is the nearest
+        // track (so a stem that meets the diagonal at a junction is not part of the zone).
+        const len = r.by - r.ay, z = { t: 'zone', letter: h.letter, rail: r, fy0: r.ay + len * .14, fy1: r.ay + len * .86 };
+        z.covers = (x, y) => y >= z.fy0 && y <= z.fy1 && Math.abs(x - railX(r, y)) < half && nearest(x, y) === z.seg;
+        z.seg = segs.find(sg => Math.hypot(sg[0] - r.ax, sg[1] - r.ay) < 1 && Math.hypot(sg[2] - r.bx, sg[3] - r.by) < 1);
+        r.zone = z; zones.push(z);
+      }
+    }
   }
-  return { strokes, letters, hazards: hazards.filter(h => h.t !== 'rail'), rails, coins, inside, spans, finish, from };
+  return { strokes, letters, hazards: [...hazards.filter(h => h.t !== 'rail'), ...zones], rails, coins, inside, spans, nearest, finish, from };
 }
 export const railX = (r, y) => r.ax + (r.bx - r.ax) * (y - r.ay) / (r.by - r.ay);
 export function railAt(course, x, y) {
