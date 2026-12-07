@@ -9,9 +9,9 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>Pulse Drift</title>
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
-    <script type="module" crossorigin src="./assets/index-DLhSvmuJ.js"></script>
+    <script type="module" crossorigin src="./assets/index-MrQi0d1O.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/preload-helper-BaNbYf_w.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-DYYpUq09.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-B3KbK1zE.css">
   </head>
   <body>
     <main id="app">
@@ -21,12 +21,12 @@
         <div class="level-stat"><strong id="level" aria-label="Level 1">LV 1</strong><span id="charge" hidden aria-label="0 of 3 crystals for next level">0/3</span></div>
         <div class="right-hud"><div id="health" aria-label="3 lives remaining"><i></i><i></i><i></i></div></div>
       </header>
-        <button class="icon-button" id="pause" aria-label="Pause game" disabled>Ⅱ</button>
         <canvas id="game" width="720" height="720" tabindex="0" aria-label="Pulse Drift game arena"></canvas>
         <section class="overlay" id="menu">
           <div class="menu-card">
             <h1>PULSE<br /><span>DRIFT</span></h1>
             <p class="best">BEST <strong id="best">0</strong> · LV <strong id="best-level">1</strong></p>
+            <p class="unlock" id="next-unlock"></p>
             
             <button class="primary" id="play" disabled>Play</button>
             <button class="upgrade-card" id="shop" hidden><span class="upgrade-heading">Upgrades <span id="menu-upgrade-price">All four · 250 Bits</span></span><span class="upgrade-benefits">Ad-free revives · Purple dash · +2 HP · 3 dashes</span></button>
@@ -38,7 +38,7 @@
         </section>
         <section class="overlay" id="results" hidden>
           <div class="menu-card">
-            <p class="eyebrow" id="result-label">GAME OVER</p><h2 class="result-score" id="result-score">0</h2><p class="best" id="result-level">LEVEL 1</p><p class="best" id="result-best">BEST 0</p>
+            <p class="eyebrow" id="result-label">GAME OVER</p><h2 class="result-score" id="result-score">0</h2><p class="best" id="result-level">LEVEL 1</p><p class="best" id="result-best">BEST 0</p><p class="unlock" id="result-unlock"></p>
             <section id="result-ranks" aria-label="Your best leaderboard ranks" hidden>
               <strong class="result-player" data-rank-player></strong>
               <div class="rank-grid">
@@ -51,6 +51,7 @@
           </div>
         </section>
       </div>
+      <button class="icon-button" id="pause" aria-label="Pause game" disabled>Ⅱ</button>
       <footer><button id="dash" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2L4 14h7l-1 8 10-13h-7z" fill="currentColor"/></svg><span class="dash-title">DASH <strong id="dash-count">2 / 2</strong></span><span class="dash-meter" id="dash-fill" aria-hidden="true"></span></button></footer>
       <div id="joystick" aria-hidden="true" hidden><i id="joystick-knob"></i></div>
     </main>
@@ -96,8 +97,8 @@
     <dialog id="tutorial-dialog" aria-labelledby="tutorial-title">
       <h2 id="tutorial-title">Quick start</h2>
       <div class="qs-row"><i class="qs-gem" aria-hidden="true"></i><strong>Collect green</strong></div>
-      <div class="qs-row"><span class="qs-dots"><i class="yellow"></i><i class="orange"></i></span><strong>Dash through</strong></div>
-      <div class="qs-row"><span class="qs-dots"><i class="red"></i><i class="purple"></i><i class="blue"></i></span><strong>Always dodge</strong></div>
+      <div class="qs-row"><span class="qs-dots" id="dash-dots"><i class="yellow"></i><i class="orange"></i></span><strong>Dash through</strong></div>
+      <div class="qs-row"><span class="qs-dots" id="dodge-dots"><i class="red"></i><i class="purple" id="qs-purple"></i><i class="blue"></i></span><strong>Always dodge</strong></div>
       <div class="qs-input"><span id="tutorial-move">Move: touch</span><span id="tutorial-dash">Dash: DASH button</span></div>
       <button class="primary" id="tutorial-done" data-close>Play now</button>
     </dialog>
