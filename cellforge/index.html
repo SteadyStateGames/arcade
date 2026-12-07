@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bubble Armada</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=32">
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<!-- ================= HUD ================= -->
+<div id="hud" class="hidden">
+  <div id="hud-tl" class="panel">
+    <div id="hud-map">Map 1 · Tide Pool</div>
+    <div class="hpbar bubbles"><div id="hud-hpfill"></div><span id="hud-hptext">100 / 150 bubbles</span></div>
+    <div class="hud-row">
+      <span id="hud-level" class="chip lvl">Level 1</span>
+      <span id="hud-diet" class="chip diet">Herbivore</span>
+    </div>
+    <div id="hud-total" class="sub">Total collected: 0</div>
+  </div>
+
+  <div id="hud-top">
+    <div id="hud-timer" class="hidden">15:00</div>
+    <div id="hud-boss" class="hidden">
+      <div id="hud-bossname">Boss</div>
+      <div class="bossbar"><div id="hud-bossfill"></div></div>
+    </div>
+  </div>
+
+  <canvas id="minimap" width="170" height="170"></canvas>
+
+  <div id="hud-abil">
+    <div class="slot"><span class="key">LMB</span><span id="hud-primary">Bubble Blaster</span></div>
+    <div class="slot" id="hud-abilslot">
+      <span class="key">RMB</span><span id="hud-abilicon" class="abil-icon">◎</span><span id="hud-abilname">Shield Emitter</span>
+      <span id="hud-abilcd" class="cd"></span>
+    </div>
+    <div class="hint">Q swap ability · B build tank · Esc pause</div>
+  </div>
+
+  <button id="btn-modify" title="Modify Tank (B)">
+    <span id="modify-new" class="mt-new"></span>
+    <span class="mt-title">MODIFY TANK</span>
+    <span class="mt-cost"><span class="bub-ico sm"></span><span id="modify-cost">Level up: 100</span></span>
+  </button>
+</div>
+<div id="toasts"></div>
+
+<!-- ================= MENU ================= -->
+<div id="scr-menu" class="screen">
+  <div class="menu-box">
+    <h1 class="logo">BUBBLE ARMADA</h1>
+    <div class="tagline">Build your bubble tank · discover parts · pop or be popped</div>
+    <div class="menu-buttons">
+      <button id="btn-continue" class="btn primary hidden">Continue Story <small id="continue-info"></small></button>
+      <button id="btn-story" class="btn primary">New Story <small>12 maps + final boss</small></button>
+      <button id="btn-trial" class="btn">Time Trial <small>15 minutes · most bubbles wins</small></button>
+      <button id="btn-howto" class="btn ghost">How to Play</button>
+    </div>
+    <div id="menu-best" class="sub"></div>
+    <button id="btn-sound" class="btn tiny ghost">Sound: On</button>
+  </div>
+</div>
+
+<!-- ================= HOW TO ================= -->
+<div id="scr-howto" class="screen hidden">
+  <div class="card-box wide">
+    <h2>How to Play</h2>
+    <div class="howto-grid">
+      <div>
+        <h3>Controls</h3>
+        <ul>
+          <li><b>WASD / Arrows</b> — swim · <b>Mouse</b> — aim</li>
+          <li><b>Left Click</b> (hold) — fire every gun you've installed</li>
+          <li><b>Right Click / Space</b> — use your ability</li>
+          <li><b>Q</b> — swap between installed abilities</li>
+          <li><b>B / Tab</b> — Modify Tank (pauses) · <b>L</b> — level up while building</li>
+          <li><b>Esc</b> — pause · <b>M</b> — mute</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Bubbles are your health</h3>
+        <ul>
+          <li>Your tank holds bubbles up to its <b>capacity</b>. Getting hit pops them.</li>
+          <li><b>Run out and you shrink a level.</b> You can shrink at most 2 levels below where you entered the map — run dry there and you pop back to the map start.</li>
+          <li><b>Level up</b> two ways: pay <b>100 × level</b> bubbles in Modify Tank, or jump through a boss <span class="green">portal</span> to the next map.</li>
+          <li>Each level raises your <b>Bubble Points</b> (+3) and <b>Gun Points</b> (+1–2) so you can build a bigger tank.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Discover &amp; build</h3>
+        <ul>
+          <li>Enemy tanks are built from parts — you can <b>see</b> their spikes, tentacles, guns and intakes.</li>
+          <li>Pop a tank carrying a part you don't have and it may drop a gold <b>part capsule</b>. Grab it to discover that part. Tougher maps carry bigger parts.</li>
+          <li>In Modify Tank, <b>drag</b> parts onto your tank: body bubbles (Bubble Points) hold your bubbles; guns, fins, pods and more (Gun Points) snap onto bubble rims. Rebuilding is free.</li>
+          <li>Gold-ringed <b>elite</b> tanks always drop their rare part.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Herbivore · Carnivore · Omnivore</h3>
+        <ul>
+          <li><b>You eat with your mouths.</b> Bubbles only count when they touch a mouth part. <b>Filter Mouth</b> (herbivore) eats <span class="green">green</span> plant bubbles: nose it into kelp blooms. <b>Grinder Mouth</b> (carnivore) eats <span style="color:#ffae5c">orange</span> meat bubbles from popped tanks. Find more mouths and Feeding Tentacles on enemies.</li>
+          <li>Attach both to become an <b>omnivore</b> — at the cost of a Gun Point.</li>
+          <li><b>Class 1–7</b> (Tank Editor): you start at Class 4. Each step lighter is +20% speed but −20% bubbles and GP; each step heavier is +20% bubbles and GP but −15% speed.</li>
+          <li><b>Story</b> saves a checkpoint each time you enter a map. <b>Time Trial</b>: 15 minutes, score = total bubbles collected.</li>
+        </ul>
+      </div>
+    </div>
+    <button class="btn primary" data-back>Back</button>
+  </div>
+</div>
+
+<!-- ================= DIET PICKER ================= -->
+<div id="scr-diet" class="screen hidden">
+  <div class="card-box wide diet-box">
+    <h2>Choose your diet</h2>
+    <div class="sub center">What you can eat shapes how you play. Discover the other intake later to become an omnivore.</div>
+    <div class="diet-grid">
+      <button class="diet-card herb" data-diet="filter">
+        <span class="diet-ico">❦</span><span class="diet-title">Herbivore</span>
+        <span class="diet-sub">Filter Mouth</span>
+        <span class="diet-desc">Graze glowing kelp blooms and scoop up green plankton. Steady, safe bubbles — fight only when you want to.</span>
+      </button>
+      <button class="diet-card carn" data-diet="grinder">
+        <span class="diet-ico">⚙</span><span class="diet-title">Carnivore</span>
+        <span class="diet-sub">Grinder Mouth</span>
+        <span class="diet-desc">Hunt enemy tanks and devour the orange meat bubbles they burst into. Richer rewards, more danger, and a nasty bite.</span>
+      </button>
+    </div>
+    <button id="diet-back" class="btn ghost tiny">Back</button>
+  </div>
+</div>
+
+<!-- ================= TANK EDITOR ================= -->
+<div id="scr-shop" class="screen hidden">
+  <div class="shop editor">
+    <div class="shop-head">
+      <h2>Tank Editor</h2>
+      <div class="shop-wallet">
+        <span class="chip lvl">Level <b id="b-level">1</b></span>
+        <span class="chip"><span class="bub-ico sm"></span> <b id="b-bubbles">0</b>&nbsp;/&nbsp;<span id="b-cap">0</span></span>
+        <span class="chip">Diet: <b id="b-diet">—</b></span>
+      </div>
+      <button id="b-levelup" class="btn tiny levelup">Level Up</button>
+      <button id="shop-close" class="btn tiny">Done (B)</button>
+    </div>
+    <div class="shop-body">
+      <div class="ed-left">
+        <div class="budgets">
+          <div class="budget"><span>Bubble Points</span><div class="bbar bp"><i id="bp-fill"></i></div><b id="bp-txt">0/0</b></div>
+          <div class="budget"><span>Gun Points</span><div class="bbar gp"><i id="gp-fill"></i></div><b id="gp-txt">0/0</b></div>
+        </div>
+        <div id="ed-class" class="ed-class"></div>
+        <canvas id="ed-canvas"></canvas>
+        <div class="ed-tools">
+          <label class="mirror"><input type="checkbox" id="ed-mirror" checked> Symmetry</label>
+          <button id="ed-undo" class="btn tiny ghost">Undo</button>
+          <button id="ed-clear" class="btn tiny ghost">Strip all</button>
+        </div>
+        <div class="ed-opts">
+          <label class="insp-row"><span>Opacity</span><input type="range" id="ed-opacity" min="30" max="100" step="5" value="100"><b id="ed-opacity-v">100%</b></label>
+          <label class="chk"><input type="checkbox" id="ed-face"> Tank turns toward mouse</label>
+          <span class="aimall">All guns: <button id="ed-aim-none" class="btn tiny ghost">Fixed angle</button><button id="ed-aim-all" class="btn tiny ghost">Aim at mouse</button></span>
+        </div>
+        <div id="ed-insp" class="ed-insp"></div>
+        <div class="sub small">Drag parts on · click a part to turn (0–360°), resize or set its aim · scroll or Q/E turns · drag off, right-click or Delete removes</div>
+        <div id="ed-abil" class="ed-abil"></div>
+        <div id="shop-stats"></div>
+      </div>
+      <div class="shop-right">
+        <div class="disc-head">Parts discovered <b id="b-disc">0/36</b> <span class="sub">— pop tanks that carry a part to unlock it</span></div>
+        <div id="shop-list"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<img id="ed-ghost" class="hidden" alt="">
+
+<!-- ================= PAUSE ================= -->
+<div id="scr-pause" class="screen hidden">
+  <div class="card-box">
+    <h2>Paused</h2>
+    <div class="menu-buttons">
+      <button id="btn-resume" class="btn primary">Resume</button>
+      <button id="btn-pause-shop" class="btn">Modify Tank</button>
+      <button id="btn-pause-sound" class="btn ghost">Sound: On</button>
+      <button id="btn-quit" class="btn ghost">Quit to Menu</button>
+    </div>
+    <div id="pause-note" class="sub"></div>
+  </div>
+</div>
+
+<!-- ================= DEATH ================= -->
+<div id="scr-dead" class="screen hidden passthru">
+  <div class="dead-box">
+    <h2>POPPED!</h2>
+    <div id="dead-info" class="sub"></div>
+    <div id="dead-timer" class="big"></div>
+  </div>
+</div>
+
+<!-- ================= MAP CLEAR ================= -->
+<div id="scr-clear" class="screen hidden">
+  <div class="card-box">
+    <h2 id="clear-title">Map Cleared!</h2>
+    <div id="clear-info" class="stats-list"></div>
+    <div class="menu-buttons">
+      <button id="btn-next" class="btn primary">Continue</button>
+      <button id="btn-clear-shop" class="btn">Modify Tank</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= TRIAL OVER ================= -->
+<div id="scr-over" class="screen hidden">
+  <div class="card-box">
+    <h2>Time's Up!</h2>
+    <div class="score-label">Bubbles collected</div>
+    <div id="over-score" class="score">0</div>
+    <div id="over-best" class="sub"></div>
+    <div id="over-info" class="stats-list"></div>
+    <div class="menu-buttons">
+      <button id="btn-again" class="btn primary">Play Again</button>
+      <button class="btn ghost" data-menu>Main Menu</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= VICTORY ================= -->
+<div id="scr-victory" class="screen hidden">
+  <div class="card-box">
+    <h2>Victory!</h2>
+    <div class="sub">The Mothership has popped. The oceans are yours.</div>
+    <div id="victory-info" class="stats-list"></div>
+    <div class="menu-buttons">
+      <button class="btn primary" data-menu>Main Menu</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/data.js?v=32"></script>
+<script src="js/audio.js?v=32"></script>
+<script src="music/playlist.js?v=32"></script>
+<script src="js/music.js?v=32"></script>
+<script src="js/design.js?v=32"></script>
+<script src="js/enemies.js?v=32"></script>
+<script src="js/editor.js?v=32"></script>
+<script src="js/ui.js?v=32"></script>
+<script src="js/render.js?v=32"></script>
+<script src="js/game.js?v=32"></script>
+</body>
+</html>

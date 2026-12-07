@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><script src="./assets/_rundot_bootstrap.639f73d6.js" defer></script>
+    <meta charset="UTF-8" />
+    <!-- Locked viewport: RUN games are fullscreen mobile apps; never let the page zoom or scroll. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <!-- ADAPT: game title -->
+    <title>Elemental Cycle: Monster Mash</title>
+    <style>
+        /* Boot cover: inlined (not in the bundle's CSS) so the screen is black
+           from the very first paint, before any JS or bundled CSS loads. */
+        #boot-cover {
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            background: #000;
+            opacity: 1;
+            transition: opacity 0.35s ease-out;
+            pointer-events: none; /* if boot hangs, taps still reach the app */
+        }
+        #boot-cover.hidden { opacity: 0; }
+        #initial-loading {position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:16px;background:#182830;color:#edd8ab;font:700 22px Georgia,serif;text-align:center}
+        #initial-loading small {font:12px system-ui,sans-serif;color:#b8c8c3}
+        .boot-spinner {width:28px;height:28px;border:2px solid #5c7169;border-top-color:#eac782;border-radius:50%;animation:boot-spin 1s linear infinite}
+        @keyframes boot-spin {to{transform:rotate(360deg)}}
+    </style>
+  <script type="module" crossorigin src="./assets/index-BOVXpK97.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/core-CUZ70pdB-BA1gbrF-.js">
+  <link rel="stylesheet" crossorigin href="./assets/index-C7TwhR4s.css">
+</head>
+<body>
+    <div id="boot-cover"></div>
+    <script src="./boot-cover.js"></script>
+    <div id="root"><div id="initial-loading"><span>Elemental Cycle</span><div class="boot-spinner"></div><small id="boot-status">Opening the court…</small></div></div>
+</body>
+</html>
+

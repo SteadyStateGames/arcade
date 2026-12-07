@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Enemy Almanac</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#e8fbff; --dim:#9cc3cf; --line:rgba(140,230,255,.25); --panel:rgba(8,28,40,.9); --accent:#5fe3ff; --gold:#ffd257; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: radial-gradient(ellipse at top, #0e3346, #03121b 70%) fixed; color: var(--ink); font-family: 'Fredoka', system-ui, sans-serif; padding: 24px 16px 60px; }
+  .wrap { max-width: 1280px; margin: 0 auto; }
+  h1 { margin: 0; font-size: clamp(30px, 5vw, 48px); color: var(--accent); }
+  h2 { margin: 30px 0 8px; font-size: 22px; color: var(--gold); }
+  .lead { color: var(--dim); font-size: 16px; max-width: 900px; line-height: 1.5; }
+  .controls { display: flex; gap: 14px; align-items: center; margin-top: 10px; font-size: 14px; color: var(--dim); flex-wrap: wrap; }
+  .controls label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 6px; }
+  .card canvas { width: 100%; height: 210px; display: block; border-radius: 12px; }
+  .nm { font-size: 19px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .role { margin-left: auto; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 7px; text-transform: uppercase; letter-spacing: .5px; }
+  .role.herb { background: rgba(110,230,120,.16); color: #b6ffb0; } .role.hunt { background: rgba(255,110,110,.16); color: #ffc0c0; } .role.sup { background: rgba(95,227,255,.16); color: var(--accent); }
+  .info { font-size: 13.5px; color: #cfeaf2; line-height: 1.35; }
+  .stats { font-size: 12px; color: var(--dim); }
+  .drops { display: flex; flex-wrap: wrap; gap: 4px; }
+  .drops span { font-size: 11.5px; padding: 2px 7px; border-radius: 6px; background: rgba(255,210,87,.12); color: #ffe7a0; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+  .tabs button { font-family: inherit; cursor: pointer; border-radius: 9px; border: 1px solid var(--line); background: rgba(255,255,255,.05); color: var(--ink); padding: 6px 11px; font-weight: 600; font-size: 13px; }
+  .tabs button.on { background: rgba(95,227,255,.2); border-color: var(--accent); }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Enemy Almanac</h1>
+  <p class="lead">Every enemy bubble tank, hand-designed and mirror-symmetric, facing right. Each has its own silhouette; weapons are drawn in pale metal so they read apart from the colored body. What a tank wears is exactly what it can drop.</p>
+  <div class="controls">
+    <label><input type="checkbox" id="mono"> Show without color (silhouette test)</label>
+    <label><input type="checkbox" id="spin" checked> Gentle sway</label>
+    <span id="count"></span>
+  </div>
+  <div class="tabs" id="tabs"></div>
+  <div id="sections"></div>
+</div>
+<script src="js/data.js?v=32"></script>
+<script>
+  const TAU = Math.PI * 2;
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const G = { stats: null, disc: {} };
+</script>
+<script src="js/design.js?v=32"></script>
+<script src="js/enemies.js?v=32"></script>
+<script src="js/render.js?v=32"></script>
+<script>
+(() => {
+  const draws = [];
+  const root = document.getElementById('sections');
+  const ids = Object.keys(ENEMY_DESIGNS).filter(id => ENEMY_TYPES[id]).sort((a, b) => (ENEMY_TYPES[a].from - ENEMY_TYPES[b].from));
+  const groups = {};
+  for (const id of ids) { const f = Math.min(ENEMY_TYPES[id].from, 12); (groups[f] = groups[f] || []).push(id); }
+  document.getElementById('count').textContent = ids.length + ' enemies';
+  const tabs = document.getElementById('tabs'), sections = [];
+  const showTab = f => { sections.forEach(sec => sec.el.forEach(x => x.classList.toggle('hidden', f !== 'all' && sec.f !== f))); tabs.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.f === f)); };
+  const mk = (f, label) => { const b = document.createElement('button'); b.dataset.f = f; b.textContent = label; b.onclick = () => showTab(f); tabs.appendChild(b); };
+  mk('all', 'All');
+  for (const f of Object.keys(groups).sort((a, b) => a - b)) mk(f, +f >= 12 ? 'Escorts & spawns' : `Map ${+f + 1}`);
+  for (const f of Object.keys(groups).sort((a, b) => a - b)) {
+    const h = document.createElement('h2');
+    h.textContent = +f >= 12 ? 'Mothership escorts & spawned minions' : `Map ${+f + 1} · ${MAP_DEFS[+f].name}  (${groups[f].length})`;
+    root.appendChild(h);
+    const grid = document.createElement('div'); grid.className = 'grid'; root.appendChild(grid);
+    sections.push({ f, el: [h, grid] });
+    for (const id of groups[f]) {
+      const T = ENEMY_TYPES[id];
+      const role = T.herb ? ['herb', 'Herbivore'] : (T.behavior === 'support' ? ['sup', 'Support'] : ['hunt', 'Hunter']);
+      const card = document.createElement('div'); card.className = 'card';
+      card.innerHTML = `<canvas></canvas><div class="nm">${T.name}<span class="role ${role[0]}">${role[1]}</span></div>
+        <div class="info">${T.info || 'Spawned when a Splitter pops.'}</div>
+        <div class="stats">Health ${T.hp} · Damage ${T.dmg} · Speed ${T.speed} · Size ${T.r}</div>
+        <div class="drops">${T.parts.map(p => `<span>${PARTS[p].icon} ${PARTS[p].name}</span>`).join('') || '<span>drops nothing</span>'}</div>`;
+      grid.appendChild(card);
+      draws.push({ cv: card.querySelector('canvas'), id, T });
+    }
+  }
+  showTab('0');
+  const dpr = Math.min(window.devicePixelRatio || 1, 2), t0 = performance.now();
+  const mono = document.getElementById('mono'), spin = document.getElementById('spin');
+  function frame(now) {
+    const t = (now - t0) / 1000;
+    for (const d of draws) {
+      const cv = d.cv, w = cv.clientWidth, h = cv.clientHeight;
+      const rc = cv.getBoundingClientRect();
+      if (!w || rc.bottom < -50 || rc.top > innerHeight + 50) continue;
+      if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+      const c = cv.getContext('2d');
+      c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+      const g = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w * 0.6);
+      g.addColorStop(0, `hsla(${d.T.hue},40%,18%,0.6)`); g.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = g; c.fillRect(0, 0, w, h);
+      const ed = enemyDesign(d.id, d.T.parts), R = geometry(ed).R;
+      const k = Math.min(w, h) / 2 / (R + 1.9);
+      const sway = spin.checked ? Math.sin(t * 0.6 + d.T.hue) * 0.18 : 0;
+      drawDesign(c, ed, { x: w / 2, y: h / 2, heading: sway, aim: sway, t, hue: mono.checked ? 200 : d.T.hue, seed: d.T.hue, scale: k, fixedGuns: true });
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

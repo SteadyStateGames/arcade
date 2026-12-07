@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'">
+<title>🌌 Constellation Defense</title>
+<link rel="icon" type="image/png" href="assets/branding/icon.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="wrap">
+
+  <!-- Left: 3D battlefield. -->
+  <div class="left">
+    <header class="topbar">
+      <h1>🌌 Constellation Defense</h1>
+      <div class="top-right">
+        <div class="record">🏆 <b id="bestWave">-</b>웨이브</div>
+        <div class="record shard">✨ <b id="shards">0</b></div>
+        <button id="bookBtn" title="도감·업적 (B)">📖 도감<span id="bookDot" class="tabdot hidden"></span></button>
+        <button id="metaBtn">🌟 별의 축복</button>
+      </div>
+    </header>
+
+    <div class="castlebar-wrap">
+      <div class="castlebar-label"><span>🏰 성 체력</span><span id="castleText">100 / 100</span></div>
+      <div class="castlebar">
+        <div id="castleGhost"></div>
+        <div id="castleFill"></div>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div id="scene3d"></div>
+      <div id="demoBar" class="hidden" aria-live="polite" aria-atomic="true">
+        <span class="demo-bot" aria-hidden="true">🤖</span>
+        <span class="demo-copy">
+          <b id="demoCaption">AI 관전</b>
+          <small id="demoDetail">밸런스 봇과 같은 실제 플레이 규칙</small>
+        </span>
+        <button id="demoExit">✕ 관전 끝내기 (D)</button>
+      </div>
+      <div id="summonReveal" class="reveal hidden"></div>
+      <div id="bossWarnBanner" class="hidden">⚠️ 보스 접근!</div>
+      <div id="bossBanner" class="hidden">🐉 보스 드래곤 출현!!</div>
+      <div id="bossBar" class="hidden">
+        <span id="bossBarName">🐉 보스</span>
+        <div class="bossbar-track"><div id="bossBarFill"></div></div>
+      </div>
+      <div id="phaseCountdown" class="phase-countdown hidden" role="status" aria-live="polite">
+        <span>다음 방어가 시작됩니다</span><b id="phaseCountdownNum">10</b><small>초 뒤 자동 시작 · Space로 즉시 시작</small>
+      </div>
+      <div id="comboChip" class="hidden"></div>
+      <!-- Tactic feedback announces battlefield delivery; damage numbers appear separately at the 3D impact point. -->
+      <div id="tacticImpact" class="tactic-impact" aria-live="polite" aria-atomic="true">
+        <span id="tacticImpactIcon" class="tactic-impact-icon">☄️</span>
+        <span class="tactic-impact-copy"><b id="tacticImpactTitle">유성 폭격!</b><small id="tacticImpactDetail">왼쪽 길</small></span>
+      </div>
+      <!-- Champion chip: portrait, level, health/XP and spell buttons. -->
+      <div id="champChip">
+        <button id="champFace" title="옷장 열기 — 이름과 모습을 바꿔요!">🌠</button>
+        <div class="champ-mid">
+          <div class="champ-name"><b id="champName">루나</b> <span id="champLv" class="champ-lv">Lv 1</span><span id="champKoTag" class="champ-ko hidden">😵 쓰러짐</span></div>
+          <div class="champ-hp"><div id="champHpFill"></div></div>
+          <div class="champ-xp" title="경험치"><div id="champXpFill"></div></div>
+        </div>
+        <div class="champ-btns">
+          <button id="spellBtn" title="별똥별 — 성문에 가까운 적에게 별이 떨어져요 (A)">
+            <span class="cdfill" id="spellCdFill"></span><span class="bicon">☄️</span><span class="bkey">A</span>
+          </button>
+          <button id="ultBtn" title="은하수 — 화면의 모든 적을 때리고 얼려요! 처치로 충전 (E)">
+            <span class="cdfill ult" id="ultFill"></span><span class="bicon">🌌</span><span class="bkey">E</span>
+          </button>
+          <button id="skillBtn" title="별자리 (스킬트리) — 레벨 업으로 얻은 포인트를 써요 (V)">
+            <span class="bicon">✨</span><span id="spBadge" class="spbadge hidden">1</span><span class="bkey">V</span>
+          </button>
+        </div>
+      </div>
+      <div id="waveInfo" class="hidden">👾 <span id="remainN"></span></div>
+      <div id="wavePreview" class="hidden"></div>
+      <button id="waveBtn" class="wave-btn">▶ 1웨이브 시작!</button>
+      <div id="coachChip" class="hidden">
+        👋 <b>처음이시죠?</b> ① 용사 소환 → ② 용사 카드 클릭 → ③ 길 옆 <b>돌 발판</b>을 눌러 배치!<br>
+        🌌 전투 중 전장 아래 별자리 전술판을 맞추면, 그 길에 유성·서리·수호 마법이 떨어져요!
+      </div>
+      <div id="toasts"></div>
+    </div>
+
+    <!-- Quickbar below the field provides nearby access to every deployed hero's active ability. -->
+    <div id="combatSkillDock" class="combat-skill-dock hidden" aria-label="영웅 스킬 퀵바"></div>
+
+    <!-- Place guidance below the battlefield so it does not cover placement pads. -->
+    <div id="placeBar" class="placebar">
+      <span id="placeBarText">✦ 영웅 카드를 눌러 방어로 옆 발판에 배치하세요</span>
+      <button id="placeBarCancel">✕ 취소</button>
+    </div>
+
+    <div class="under-row">
+      <div class="difficulty" id="diffRow">
+        <span class="dlabel">난이도</span>
+        <button data-d="easy">🌱 쉬움</button>
+        <button data-d="normal" class="on">⚔️ 보통</button>
+        <button data-d="hard">🔥 어려움</button>
+      </div>
+      <button id="helpBtn" class="helpbtn">❓ 조작법</button>
+    </div>
+    <div id="helpBox" class="helpbox hidden">
+      <p>🖱 <b>배치</b> 벤치 카드 클릭 → 길 옆 <b>돌 발판</b> 클릭(🟦 찬 자리를 누르면 그 용사와 <b>교환</b>) ·
+        <b>이동/교환</b> 배치된 용사를 클릭하고 갈 곳(빈 발판 🟩 / 다른 용사 🟦)을 클릭 ·
+        <b>회수</b> 우클릭</p>
+      <p>⌨️ <b>Space</b> 웨이브 · <b>S</b> 소환 · <b>C</b> 조합 · <b>Tab</b> 벤치 · <b>F</b> 배치된 용사 ·
+        <b>←→</b> 발판 · <b>Enter</b> 배치/이동/교환 · <b>R</b> 회수 · <b>X</b> 판매 ·
+        <b>B</b> 도감 · <b>7~9</b> 성 · <b>M</b> 음소거 · <b>Esc</b> 취소</p>
+      <p>🌠 <b>별지기</b> — 길을 지키는 기사예요. <b>A</b> 별똥별(무료·쿨다운) · <b>E</b> 은하수(처치로 충전) ·
+        <b>V</b> 별자리(스킬). 쓰러지면 그 웨이브엔 마법을 못 쓰고, 다음 준비 때 다시 일어나요.
+        성이 무피해로 버티면(완벽 방어) ✨별조각 +1! 왼쪽 아래 <b>초상을 누르면 옷장</b> — 이름·머리·옷·무기를 바꿔요.</p>
+      <p>💾 <b>저장</b> 웨이브가 끝날 때마다 <b>자동 저장</b>돼요 — 다시 열면 이어하기 메뉴가 떠요 ·
+        💾 버튼으로 파일 저장(준비 중에만), 📂로 불러오기 ·
+        <b>여러 명 판매</b>는 벤치 아래 💰 버튼!</p>
+      <p>💡 몬스터는 세 갈래 길로 와요(가운데는 보스 지름길!). 갈림길 옆 발판이 명당이에요.</p>
+    </div>
+  </div>
+
+  <!-- Right: hero and castle management. -->
+  <aside class="right">
+
+    <section class="card fixed" id="statCard">
+      <div class="statrow">
+        <div class="stat">💰 <b id="gold">150</b></div>
+        <div class="stat">🌊 <b id="waveNo">1</b><span id="waveLabel">웨이브</span><span id="loopChip" class="loopchip hidden"></span></div>
+        <div class="minibtns">
+          <button id="speedBtn" title="게임 속도 (Q)">⏩ x1</button>
+          <button id="sfxBtn" title="효과음 끄기/켜기">🔊</button>
+          <button id="bgmBtn" title="배경음악 끄기/켜기 (M: 전체)">🎵</button>
+          <button id="effectsBtn" title="착탄 지점의 국소 파티클 밀도 조절">🌙 저자극</button>
+          <button id="saveBtn" title="이번 판을 파일로 저장해요 (준비 단계에서)">💾</button>
+          <button id="loadBtn" title="저장 파일을 불러와 이어서 해요">📂</button>
+          <button id="playtestBtn" aria-label="플레이 기록 내보내기" title="기기에만 저장된 플레이 시간 기록 내보내기">📊</button>
+          <button id="settingsBtn" aria-label="설정 열기" title="화면·소리·단축키 설정">⚙️</button>
+          <button id="demoBtn" title="밸런스 봇이 실제 게임을 플레이하는 모습을 봐요 (D)">🎬 관전</button>
+          <input type="file" id="loadFile" accept=".json,application/json" class="hidden">
+        </div>
+      </div>
+    </section>
+
+    <!-- Preserve battlefield space during combat and keep the touch tactics board in the right-hand area. -->
+    <section class="card tactic-card fixed" id="tacticCard">
+      <div class="tactic-head">
+        <div><h2>🌌 별자리 전술판</h2><span>별을 누르거나 밀어 영웅 전술을 발동</span></div>
+        <div class="tactic-actions">
+          <button id="spectateBtn" class="tactic-spectate" type="button" title="밸런스 봇이 실제 전술 스왑과 방어를 수행하는 모습을 봐요 (D)">🎬 AI 관전 <span>D</span></button>
+          <div class="tactic-lanes"><b>←</b><b>↑</b><b>→</b></div>
+        </div>
+      </div>
+      <div id="combatHeroBar" class="combat-hero-bar is-empty" aria-live="polite">
+        <span class="combat-hero-copy"><b id="combatHeroName">영웅 액티브</b><small id="combatHeroRole">전장 아래 퀵바에서 바로 사용하세요</small></span>
+        <button id="combatHeroActiveBtn" type="button" disabled>카드 선택</button>
+      </div>
+      <div id="combatBlueprintBar" class="combat-blueprint-bar hidden" aria-live="polite">
+        <span class="combat-blueprint-copy"><b id="combatBlueprintName">👺 몬스터 청사진</b><small id="combatBlueprintRole">시장 분기에서 기록한 동료를 소환합니다</small></span>
+        <button id="combatBlueprintBtn" type="button" disabled>소환 대기</button>
+      </div>
+      <div id="combatConstellationBar" class="combat-constellation-bar" aria-live="polite">
+        <span class="combat-constellation-copy"><b id="combatConstellationName">✦ 별자리 지원 0/3</b><small id="combatConstellationRole">4·5매치와 영웅 문양으로 성좌 인장을 모으세요</small></span>
+        <button id="combatConstellationBtn" type="button" disabled>성좌 충전</button>
+      </div>
+      <div id="lanePressure" class="tactic-routes lane-pressure" aria-label="세 방어로 압력">
+        <span data-route="0" class="clear"><b>왼쪽</b><i><i></i></i><em>안전</em></span>
+        <span data-route="1" class="clear"><b>가운데</b><i><i></i></i><em>안전</em></span>
+        <span data-route="2" class="clear"><b>오른쪽</b><i><i></i></i><em>안전</em></span>
+      </div>
+      <div id="tacticBoard" class="tactic-board" aria-label="별자리 3매치 전술판"></div>
+      <div class="tactic-key"><span>☄️ 아린·세라</span><span>❄️ 루나·유나</span><span>🛡️ 도윤</span></div>
+      <div class="tactic-sigil-hint">✦ 같은 별 5개를 ㄱ·T·십자로 맞추면 영웅 성좌 문양</div>
+      <div id="tacticStatus" class="tactic-status">웨이브가 시작되면 별들이 깨어나요.</div>
+    </section>
+
+    <section class="card fixed" id="benchCard">
+      <div class="squad-intro"><b>✦ 수호 영웅단</b><span>카드를 눌러 위치를 바꾸세요</span></div>
+      <button id="summonBtn" class="big amber hidden" aria-hidden="true">영웅단은 처음부터 모두 합류합니다.</button>
+      <div id="benchHint" class="benchhint hidden">🟩 빈 발판 = 배치 · 🟦 찬 발판 = 자리 교환 · ←→ 고르고 Enter</div>
+      <div id="bench" class="bench"></div>
+      <div class="sellbar">
+        <button id="sellModeBtn" title="여러 용사를 골라 한 번에 팔아요">💰 여러 명 판매</button>
+        <span id="sellInfo" class="sellinfo hidden"></span>
+        <button id="sellAllBtn" class="hidden">전체 선택</button>
+        <button id="sellGoBtn" class="hidden">팔기</button>
+      </div>
+    </section>
+
+    <!-- Show one tab at a time to reduce vertical length. -->
+    <div class="tabs" id="tabs">
+      <button data-tab="squad" class="on">✦ 영웅 성장<span id="combineDot" class="tabdot hidden"></span></button>
+      <button data-tab="castle">🏰 성</button>
+      <button data-tab="hero">🧍 용사<span id="heroDot" class="tabdot hidden"></span></button>
+    </div>
+
+    <div class="tabbody">
+      <section class="card pane" data-pane="squad">
+        <h2>✦ 영웅 성장 <span class="sub">레벨업 포인트로 전문화를 고르세요</span></h2>
+        <div id="combineRows"></div>
+      </section>
+
+      <section class="card pane hidden" data-pane="castle">
+        <h2>🏰 성 관리 <span class="sub">골드로 성을 강화해요</span></h2>
+        <div id="castleRows"></div>
+      </section>
+
+      <section class="card pane hidden" data-pane="hero" id="heroPanel">
+        <h2 id="hpTitle">🧍 선택한 용사</h2>
+        <div id="hpInfo"></div>
+        <div id="moveHint" class="movehint hidden">
+          🎯 갈 곳을 클릭하면 이동! <b>다른 용사를 클릭하면 🔀 자리 교환</b>이에요.<br>
+          끌어다 놓아도 되고, <b>←→</b>로 발판을 고르고 <b>Enter</b>도 돼요.
+        </div>
+        <div class="rowbtns">
+          <button id="heroActiveBtn" class="hero-active-btn hidden">✦ 영웅 액티브</button>
+          <button id="recallBtn">↩ 벤치로 회수</button>
+          <button id="sellBtn">💰 판매</button>
+        </div>
+      </section>
+    </div>
+
+  </aside>
+</div>
+
+<!-- Startup menu, shown only when autosave exists. -->
+<div id="startModal" class="modal hidden">
+  <div class="modal-card start">
+    <h2>🌌 Constellation Defense</h2>
+    <p id="continueInfo" class="continue-info"></p>
+    <button id="continueBtn" class="big amber">⏩ 이어하기 (Enter)</button>
+    <button id="newGameBtn" class="big blue">🆕 처음부터 시작하기</button>
+    <p class="start-note">웨이브가 끝날 때마다 자동 저장돼요 · 💾 버튼으로 파일 저장도 됩니다</p>
+  </div>
+</div>
+
+<!-- Defeat modal. -->
+<div id="overModal" class="modal hidden">
+  <div class="modal-card over">
+    <h2>💥 성이 함락되었어요…</h2>
+    <div id="overStats"></div>
+    <div id="overShards" class="over-shards"></div>
+    <p class="over-msg">별조각으로 <b>별의 축복</b>을 받으면 다음 도전이 쉬워져요!</p>
+    <div class="rowbtns">
+      <button id="overMetaBtn">🌟 별의 축복</button>
+      <button id="shareBtn">📸 기록 카드</button>
+    </div>
+    <button id="restartBtn" class="big amber">🔄 처음부터 다시 도전! (Enter)</button>
+  </div>
+</div>
+
+<!-- Codex: heroes, monsters, achievements and tactics. -->
+<div id="bookModal" class="modal hidden">
+  <div class="modal-card book">
+    <h2>📖 도감 · 기록</h2>
+    <div class="book-tabs" id="bookTabs">
+      <button data-btab="heroes" class="on">🧍 용사</button>
+      <button data-btab="enemies">👾 몬스터</button>
+      <button data-btab="ach">🏅 업적</button>
+      <button data-btab="tactics">🌌 전술</button>
+    </div>
+    <div id="bookBody" class="book-body"></div>
+    <button id="bookClose" class="big blue">닫기 (Esc)</button>
+  </div>
+</div>
+
+<!-- Thirtieth-dawn victory. -->
+<div id="victoryModal" class="modal hidden">
+  <div class="modal-card victory">
+    <div class="victory-sun">🌅</div>
+    <h2 id="victoryTitle">서른 번째 아침</h2>
+    <div id="victoryStats" class="victory-stats"></div>
+    <div id="victoryShards" class="over-shards"></div>
+    <p class="victory-msg" id="victoryMsg">성은 무너지지 않았다. 별자리가 길을 지켰기 때문이다.</p>
+    <button id="victoryTrialBtn" class="big amber">🌟 별의 시련 — 더 강한 마왕군에 도전!</button>
+    <p class="victory-note">별지기의 성장은 그대로, 용사·골드·성은 처음부터 · 몬스터가 훨씬 세져요</p>
+    <div class="rowbtns">
+      <button id="victoryContinueBtn">▶ 계속 지키기 (Enter)</button>
+      <button id="victoryShareBtn">📸 기록 카드</button>
+    </div>
+  </div>
+</div>
+
+<!-- Star Blessings: persistent upgrades. -->
+<div id="metaModal" class="modal hidden">
+  <div class="modal-card">
+    <h2>🌟 별의 축복</h2>
+    <p class="meta-desc">게임에서 모은 <b>별조각 ✨<span id="metaShards">0</span>개</b>로 영구 축복을 받아요.<br>축복은 다음 게임부터 적용돼요!</p>
+    <div id="metaRows"></div>
+    <button id="metaClose" class="big blue">닫기</button>
+  </div>
+</div>
+
+<!-- Champion wardrobe. -->
+<div id="closetModal" class="modal hidden">
+  <div class="modal-card closet">
+    <h2>🪞 별지기의 옷장</h2>
+    <div class="closet-top">
+      <div id="closetPreview"><span class="closet-emoji">🌠</span></div>
+      <div class="closet-namebox">
+        <label for="closetName">이름</label>
+        <input id="closetName" maxlength="8" placeholder="루나" autocomplete="off">
+        <p class="closet-note">이름과 모습은 이 기기에 저장돼요.<br>다음 판에도 그대로 이어져요!</p>
+      </div>
+    </div>
+    <div id="closetRows"></div>
+    <div class="rowbtns">
+      <button id="closetSave" class="big amber">이걸로 입을래! (저장)</button>
+      <button id="closetClose">닫기 (Esc)</button>
+    </div>
+  </div>
+</div>
+
+<!-- Champion constellation skill tree. -->
+<div id="skillModal" class="modal hidden">
+  <div class="modal-card skill">
+    <h2 id="skillTitle">✨ 별지기의 별자리</h2>
+    <p class="skill-desc">레벨 업으로 얻은 <b>스킬 포인트 <span id="skillPts">0</span>개</b>로 별을 잇습니다.<br>
+      같은 별자리의 별을 먼저 밝혀야 다음 별이 열려요!</p>
+    <div id="skillCols"></div>
+    <button id="skillClose" class="big blue">닫기 (Esc)</button>
+  </div>
+</div>
+
+<!-- Shared release settings. -->
+<div id="settingsModal" class="modal hidden">
+  <div class="modal-card settings">
+    <h2>⚙️ 설정</h2>
+    <p class="settings-lead">브라우저와 데스크톱 데모가 같은 설정을 사용합니다.</p>
+    <div class="settings-grid">
+      <label>언어
+        <select id="settingsLanguage">
+          <option value="ko">한국어</option>
+          <option value="en">English</option>
+        </select>
+      </label>
+      <label>그래픽 품질
+        <select id="settingsGfx">
+          <option value="high">High · 선명한 장면</option>
+          <option value="lite">Lite · 빠른 렌더링</option>
+        </select>
+      </label>
+      <label>국소 효과
+        <select id="settingsEffects">
+          <option value="reduced">절제 · 파티클 적게</option>
+          <option value="lively">생동감 · 파티클 많게</option>
+        </select>
+      </label>
+    </div>
+    <p id="settingsApplyNote" class="settings-note">그래픽 품질은 다음 실행부터 적용됩니다. 전체 화면 점멸은 어떤 설정에서도 사용하지 않습니다.</p>
+    <div class="settings-audio rowbtns">
+      <button id="settingsSfxBtn">🔊 효과음</button>
+      <button id="settingsBgmBtn">🎵 배경음악</button>
+    </div>
+    <section class="settings-keys">
+      <div class="settings-section-head"><b>⌨️ 단축키</b><span>바꿀 기능을 누른 뒤 새 키를 누르세요.</span></div>
+      <div id="settingsKeyRows" class="settings-key-rows"></div>
+      <button id="settingsKeyReset" class="settings-reset">기본 키로 되돌리기</button>
+    </section>
+    <p id="settingsSavePath" class="settings-save-path">💾 저장 위치 · 브라우저 사이트 저장소</p>
+    <button id="settingsClose" class="big blue">완료 (Esc)</button>
+  </div>
+</div>
+
+<!-- Interlude story. -->
+<div id="storyModal" class="modal hidden">
+  <div class="modal-card story">
+    <div class="story-icon" id="storyIcon">📜</div>
+    <h2 id="storyTitle">이야기</h2>
+    <div class="story-lines" id="storyLines"></div>
+    <button id="storyNext" class="big blue">계속 (Enter)</button>
+    <button id="storyOff" class="story-off">이야기 그만 보기</button>
+  </div>
+</div>
+
+<!-- Legendary/mythic birth presentation. -->
+<div id="revealModal" class="reveal-overlay hidden">
+  <div class="reveal-card" id="revealCard">
+    <div class="reveal-rays"></div>
+    <div class="reveal-tier" id="revealTier">전설</div>
+    <div class="reveal-art" id="revealArt">⚔️</div>
+    <div class="reveal-name" id="revealName">검성</div>
+    <div class="reveal-desc" id="revealDesc"></div>
+    <div class="reveal-hint">아무 키나 눌러 계속</div>
+  </div>
+</div>
+
+<!-- Hero detail tooltip. -->
+<div id="tooltip" class="hidden"></div>
+
+<script src="dist/rafshim.js"></script>
+<script src="dist/game.js"></script>
+</body>
+</html>

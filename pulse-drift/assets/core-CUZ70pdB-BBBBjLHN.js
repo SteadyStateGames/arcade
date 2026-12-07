@@ -1,0 +1,1 @@
+import{i as e}from"./core-DLpmdjtO-C92zgpM2.js";export{e as createProxiedObject};
