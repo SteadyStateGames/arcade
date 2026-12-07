@@ -9,9 +9,9 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>Pulse Drift</title>
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
-    <script type="module" crossorigin src="./assets/index-BORXX37A.js"></script>
+    <script type="module" crossorigin src="./assets/index-CIWinnOJ.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/preload-helper-BaNbYf_w.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-342F-S0c.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-C47LkGf6.css">
   </head>
   <body>
     <main id="app">
@@ -26,7 +26,6 @@
           <div class="menu-card">
             <h1>PULSE<br /><span>DRIFT</span></h1>
             <p class="best">BEST <strong id="best">0</strong> · LV <strong id="best-level">1</strong></p>
-            <p class="unlock" id="next-unlock"></p>
             
             <button class="primary" id="play" disabled>Play</button>
             <button class="upgrade-card" id="shop" hidden><span class="upgrade-heading">Upgrades <span id="menu-upgrade-price">All four · 250 Bits</span></span><span class="upgrade-benefits">Ad-free revives · Purple dash · +2 HP · 3 dashes</span></button>
@@ -38,7 +37,7 @@
         </section>
         <section class="overlay" id="results" hidden>
           <div class="menu-card">
-            <p class="eyebrow" id="result-label">GAME OVER</p><h2 class="result-score" id="result-score">0</h2><p class="best" id="result-level">LEVEL 1</p><p class="best" id="result-best">BEST 0</p><p class="unlock" id="result-unlock"></p>
+            <p class="eyebrow" id="result-label">GAME OVER</p><h2 class="result-score" id="result-score">0</h2><p class="best" id="result-level">LEVEL 1</p><p class="best" id="result-best">BEST 0</p>
             <section id="result-ranks" aria-label="Your best leaderboard ranks" hidden>
               <strong class="result-player" data-rank-player></strong>
               <div class="rank-grid">
@@ -97,8 +96,8 @@
     <dialog id="tutorial-dialog" aria-labelledby="tutorial-title">
       <h2 id="tutorial-title">Quick start</h2>
       <div class="qs-row"><i class="qs-gem" aria-hidden="true"></i><strong>Collect green</strong></div>
-      <div class="qs-row"><span class="qs-dots" id="dash-dots"><i class="yellow"></i><i class="orange"></i></span><strong>Dash through</strong></div>
-      <div class="qs-row"><span class="qs-dots" id="dodge-dots"><i class="red"></i><i class="purple" id="qs-purple"></i><i class="blue"></i></span><strong>Always dodge</strong></div>
+      <div class="qs-row"><span class="qs-dots"><i class="yellow"></i><i class="orange"></i><i class="purple"></i></span><strong>Dash through</strong></div>
+      <div class="qs-row"><span class="qs-dots"><i class="red"></i><i class="blue"></i></span><strong>Always dodge</strong></div>
       <div class="qs-input"><span id="tutorial-move">Move: touch</span><span id="tutorial-dash">Dash: DASH button</span></div>
       <button class="primary" id="tutorial-done" data-close>Play now</button>
     </dialog>
