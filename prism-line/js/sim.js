@@ -63,7 +63,7 @@ export class Run {
       }
     }
     this.x = Math.max(0, Math.min(WORLD_W, this.x));
-    if (!this.course.inside(this.x, this.y, HIT_R) && !this.graze()) return this.die('wall');
+    if (!this.course.inside(this.x, this.y, HIT_R)) return this.die('wall');
     const c = this.clock;
     for (const h of this.course.near(this.letter)) {
       if (h.t === 'dart') { if (this.dart(h, dt)) return this.die('dart', h); continue; }
@@ -83,18 +83,6 @@ export class Run {
     }
     const L = this.current;
     if (L && this.y >= L.end) { this.letter++; this.events.push('letter'); }
-  }
-  /** Brushing a wall at an angle slides the dot along it instead of killing it. Running into a
-   *  wall ahead of you, or ploughing more than WALL_GIVE deep, is still a death. */
-  graze() {
-    const sg = this.course.nearest(this.x, this.y); if (!sg) return false;
-    const dx = sg[2] - sg[0], dy = sg[3] - sg[1], l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((this.x - sg[0]) * dx + (this.y - sg[1]) * dy) / l)) : 0;
-    const px = sg[0] + dx * t, py = sg[1] + dy * t, d = Math.hypot(this.x - px, this.y - py), lim = TRACK_W / 2 - HIT_R - .5;
-    if (d - lim > WALL_GIVE || d === 0) return false;
-    if ((this.y - py) / d > .72) return false; // a wall straight ahead (within ~45 degrees) still stops you dead
-    const nx = px + (this.x - px) * lim / d, ny = py + (this.y - py) * lim / d;
-    this.x = nx; this.oy += ny - this.y;
-    return this.course.inside(this.x, this.y, HIT_R);
   }
   /** Advance a dart; true if it hits you. */
   dart(h, dt) {

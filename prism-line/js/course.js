@@ -1,4 +1,5 @@
 import { TRACK_W, GRID, GRID_Y, LETTER_X, LINK, WORLD_W, BEAT, SPEED_MAX } from './config.js';
+import { CORNERS, fillet, inFillet } from './corners.js';
 import { sawPos, pendulumBob, wiperEnds, pistonReach, crushReach, doorGap } from './hazards.js';
 
 export const MAX_TIP = 450;
@@ -27,7 +28,7 @@ export function railAt(course, x, y) {
 
 /** An endless course, built one letter at a time (bottom to top) and linked by smooth connectors. */
 export function makeCourse() {
-  const strokes = [], letters = [], hazards = [], rails = [], coins = [], segs = [], bins = new Map();
+  const strokes = [], letters = [], hazards = [], rails = [], coins = [], segs = [], bins = new Map(), rounds = [], rbins = new Map();
   const BIN = 64, half = TRACK_W / 2;
   let nearCache = new Map();
   const addStroke = st => {
@@ -38,11 +39,21 @@ export function makeCourse() {
       for (let b = lo; b <= hi; b++) { if (!bins.has(b)) bins.set(b, []); bins.get(b).push(sg); }
     }
   };
-  /** Is a disc of radius r fully on the track (inside the union of round-capped strokes)? */
+  /** Is a disc of radius r fully on the track? */
   const inside = (x, y, r = 0) => {
     const list = bins.get(Math.floor(y / BIN)); if (!list) return false;
     const lim = (half - r) ** 2;
     for (const s of list) if (segDist2(x, y, s[0], s[1], s[2], s[3]) <= lim) return true;
+    // Not inside any one stroke: where strokes meet, or by a softened point (js/corners.js), the disc
+    // can still be all on paper. Check its centre and rim against the whole track.
+    if (!paperAt(x, y)) return false;
+    for (let k = 0; k < 24; k++) { const a = k * Math.PI / 12; if (!paperAt(x + Math.cos(a) * r, y + Math.sin(a) * r)) return false; }
+    return true;
+  };
+  /** Is (x, y) paper: on a stroke or on a rounded corner? */
+  const paperAt = (x, y) => {
+    for (const s of bins.get(Math.floor(y / BIN)) ?? []) if (segDist2(x, y, s[0], s[1], s[2], s[3]) <= half * half) return true;
+    for (const f of rbins.get(Math.floor(y / BIN)) ?? []) if (inFillet(f, x, y)) return true;
     return false;
   };
   /** The track segment whose centre line is closest to (x, y). */
@@ -80,6 +91,13 @@ export function makeCourse() {
       addStroke({ pts: [[entry[0], y1], entry], letter: i, link: true });
     } else addStroke({ pts: [[entry[0], -600], entry], letter: i, link: true });
     for (const s of L.strokes) addStroke({ pts: s.map(P), letter: i });
+    const own = segs.slice(-L.strokes.reduce((n, s) => n + s.length - 1, 0));
+    for (const [cx, cy, rho] of CORNERS[L.id?.replace(/\d+$/, '')] ?? []) {
+      const f = fillet(P([cx, cy]), own, half, rho); if (!f) { console.warn('no corner', L.id, cx, cy); continue; }
+      rounds.push(f);
+      const ys = [f.V[1], f.T1[1], f.T2[1]], lo = Math.floor((Math.min(...ys) - 2) / BIN), hi = Math.floor((Math.max(...ys) + 2) / BIN);
+      for (let b = lo; b <= hi; b++) { if (!rbins.has(b)) rbins.set(b, []); rbins.get(b).push(f); }
+    }
     const top = Math.max(exit[1], ...L.strokes.flat().map(p => P(p)[1]));
     const rec = { index: i, alpha, id: L.id, name: L.name, ch: L.ch, start: prev ? prev.end : 0, end: exit[1], top, base, entry, exit, hazards: [], coins: [] };
     letters.push(rec);
@@ -140,5 +158,5 @@ export function makeCourse() {
     if (!nearCache.has(i)) nearCache.set(i, [i - 1, i, i + 1].flatMap(k => letters[k]?.hazards ?? []));
     return nearCache.get(i);
   }
-  return { strokes, letters, hazards, rails, coins, inside, spans, nearest, addLetter, near };
+  return { strokes, letters, hazards, rails, coins, rounds, inside, paperAt, spans, nearest, addLetter, near };
 }
