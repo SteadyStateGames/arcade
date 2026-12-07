@@ -9,9 +9,9 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>Pulse Drift</title>
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
-    <script type="module" crossorigin src="./assets/index-CQmZf8t1.js"></script>
+    <script type="module" crossorigin src="./assets/index-DLhSvmuJ.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/preload-helper-BaNbYf_w.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-CY5CNl9o.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-DYYpUq09.css">
   </head>
   <body>
     <main id="app">
@@ -27,7 +27,7 @@
           <div class="menu-card">
             <h1>PULSE<br /><span>DRIFT</span></h1>
             <p class="best">BEST <strong id="best">0</strong> · LV <strong id="best-level">1</strong></p>
-            <button id="control-mode" class="control-mode" role="switch" aria-label="Mouse controls" aria-checked="false"><span>Mobile</span><span>Mouse</span></button>
+            
             <button class="primary" id="play" disabled>Play</button>
             <button class="upgrade-card" id="shop" hidden><span class="upgrade-heading">Upgrades <span id="menu-upgrade-price">All four · 250 Bits</span></span><span class="upgrade-benefits">Ad-free revives · Purple dash · +2 HP · 3 dashes</span></button>
             <div class="menu-links"><button id="leaderboard" hidden>Leaderboard</button><button id="boosts" hidden>Bonuses</button><button id="settings">Settings</button></div>
@@ -88,22 +88,18 @@
       <label class="setting">Music volume<input type="range" id="music-volume" min="0" max="100" value="35" /></label>
       <label class="setting">Sound effects<input type="checkbox" id="sound" checked /></label>
       <label class="setting">Effects volume<input type="range" id="volume" min="0" max="100" value="55" /></label>
+      <label class="setting">Dash on left (landscape)<input type="checkbox" id="swap-pad" /></label>
       <label class="setting">Reduced motion<input type="checkbox" id="motion" /></label>
       <button class="secondary" id="replay-tutorial">Replay tutorial</button>
       <button class="primary" data-close>Done</button>
     </dialog>
     <dialog id="tutorial-dialog" aria-labelledby="tutorial-title">
       <h2 id="tutorial-title">Quick start</h2>
-      <div class="tutorial-goal"><i aria-hidden="true"></i><div><strong>Gather green</strong><span>Each green: ½ dash · Level up: +1 HP</span></div></div>
-      <div class="tutorial-shots">
-        <div class="tutorial-shot blue"><svg viewBox="0 0 140 48" aria-hidden="true"><path class="flight-path" d="M12 24H126"/><path class="demo-arrow" d="M8 0L-5-5v10z" transform="translate(25 24)"/></svg><strong>Blue flies straight</strong></div>
-        <div class="tutorial-shot orange"><svg viewBox="0 0 140 48" aria-hidden="true"><path class="flight-path" d="M12 10Q84 0 126 38"/><path class="demo-arrow" d="M9 0L-4-6l2 6-2 6z" transform="translate(25 10)"/><circle cx="126" cy="38" r="5"/></svg><strong>Orange homes</strong></div>
-        <div class="tutorial-shot yellow dash-demo"><svg viewBox="0 0 140 48" aria-hidden="true"><path d="M76 8L68 20H84zM76 28L68 40H84z" fill="currentColor"/><path class="dash-streak" d="M12 24H105" stroke="#aaf1ea" stroke-width="4"/><path class="demo-ship" d="M12 0L-9-8l4 8-4 8z" fill="#aaf1ea" transform="translate(108 24)"/></svg><strong>Yellow: dash through</strong></div>
-        <div class="tutorial-shot red dash-demo"><svg viewBox="0 0 140 48" aria-hidden="true"><path d="M76 8L68 20H84zM76 28L68 40H84z" fill="currentColor"/><path class="dash-streak" d="M12 24H105" stroke="#aaf1ea" stroke-width="4"/><path class="demo-ship" d="M12 0L-9-8l4 8-4 8z" fill="#ff5d67" transform="translate(108 24)"/><circle class="demo-impact" cx="76" cy="24" r="14" fill="none" stroke="currentColor" stroke-width="3"/></svg><strong>Red: dash still hurts</strong></div>
-      </div>
-      <div class="tutorial-rules"><p><span class="yellow">Yellow</span> + <span class="orange">orange</span>: dash through</p><p><span class="red">Red</span>, <span class="purple">purple</span> + <span class="blue">blue</span>: always dodge</p></div>
-      <div class="tutorial-input"><p>Touch + drag, WASD or arrow keys to steer</p><p>DASH, Space or Shift to dash</p><p>E or / to pause</p></div>
+      <div class="qs-row"><i class="qs-gem" aria-hidden="true"></i><strong>Collect green</strong></div>
+      <div class="qs-row"><span class="qs-dots"><i class="yellow"></i><i class="orange"></i></span><strong>Dash through</strong></div>
+      <div class="qs-row"><span class="qs-dots"><i class="red"></i><i class="purple"></i><i class="blue"></i></span><strong>Always dodge</strong></div>
+      <div class="qs-input"><span id="tutorial-move">Move: touch</span><span id="tutorial-dash">Dash: DASH button</span></div>
       <button class="primary" id="tutorial-done" data-close>Play now</button>
-    </dialog>
+    </dialog>
   </body>
 </html>
