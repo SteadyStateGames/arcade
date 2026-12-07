@@ -9,7 +9,9 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: #05080b; overflow: hidden; color: var(--ink); font-family: Relay, system-ui, sans-serif; user-select: none; }
 #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
-#game { position: absolute; inset: 0; width: 1920px; height: 1080px; display: block; image-rendering: pixelated; }
+#game { position: absolute; inset: 0; width: 1920px; height: 1080px; display: block; image-rendering: pixelated; touch-action: none; }
+/* phones: no double-tap zoom, pull-to-refresh, long-press callout or tap flash */
+html, body { touch-action: manipulation; overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
 #ui { position: absolute; inset: 0; pointer-events: none; }
 #loading { position: absolute; inset: 0; display: grid; place-items: center; font: 40px Rivet, sans-serif; color: var(--gold); background: #0b1218; }
 

@@ -303,3 +303,53 @@ button { font-family: var(--font); cursor: pointer; }
 .insp-row b { min-width: 40px; text-align: right; font-variant-numeric: tabular-nums; }
 .ed-insp { background: rgba(255,210,87,.06); border: 1px solid rgba(255,210,87,.25); border-radius: 10px; padding: 6px 9px; margin: 4px 0 6px; display: flex; flex-direction: column; gap: 5px; min-height: 30px; }
 .insp-head { display: flex; justify-content: space-between; align-items: center; font-size: 13.5px; }
+
+/* ---------- touch & small screens ---------- */
+html, body { touch-action: manipulation; overscroll-behavior: none; }
+canvas#game { touch-action: none; }
+#hud-abilslot { pointer-events: auto; cursor: pointer; }
+#btn-pause { pointer-events: auto; position: absolute; top: 14px; right: 14px; width: 44px; height: 44px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); color: var(--ink); font-weight: 700; font-size: 16px; letter-spacing: 1px; }
+#tstick { position: fixed; width: 110px; height: 110px; margin: -55px 0 0 -55px; border-radius: 50%; border: 2px solid rgba(140,230,255,.35); background: rgba(95,227,255,.06); pointer-events: none; display: none; z-index: 5; }
+#tstick.on { display: block; }
+#tstick i { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(95,227,255,.35); border: 2px solid rgba(190,245,255,.7); }
+body.touch #hud-abil .key, body.touch #hud-abil .hint { display: none; }
+@media (max-width: 760px), (max-height: 500px) {
+  #hud-tl { min-width: 0; transform: scale(.8); transform-origin: top left; }
+  #minimap { width: 100px; height: 100px; }
+  #hud-abil .hint { display: none; }
+  #hud-abil { left: auto; right: 12px; bottom: 86px; transform: none; flex-direction: column; align-items: flex-end; gap: 6px; }
+  #hud-abil .slot { padding: 6px 10px; font-size: 13px; }
+  #hud-abilslot { min-height: 44px; }
+  #btn-modify { right: 12px; bottom: 12px; padding: 8px 14px; }
+  #btn-modify .mt-title { font-size: 14px; }
+  #btn-modify .mt-cost { font-size: 12px; }
+  .toast { font-size: 13px; padding: 7px 12px; }
+}
+@media (max-width: 760px) {
+  #hud-top { top: 150px; }
+  #hud-boss { width: 80vw; }
+  #toasts { top: 210px; }
+}
+/* phone portrait editor: keep the tank in view (sticky) while the parts list scrolls under it, so parts can be dragged on */
+@media (max-width: 900px) and (orientation: portrait) {
+  .shop-head { padding: 8px 12px; gap: 8px; }
+  .shop-head h2 { font-size: 20px; }
+  .shop.editor .shop-body { flex-direction: column; overflow-y: auto; padding: 0 10px 12px; }
+  .shop.editor .ed-left { display: contents; }
+  .shop.editor .ed-left > * { order: 3; }
+  .shop.editor .budgets, .shop.editor #ed-class { order: 1; }
+  .shop.editor #ed-canvas { order: 2; position: sticky; top: 0; z-index: 2; align-self: center; flex: none; width: min(330px, 100%, 40vh); height: auto; border-radius: 0; background: #051a26; }
+  .shop.editor .ed-tools, .shop.editor #ed-insp { order: 2; align-self: center; }
+  .shop.editor .shop-right { order: 2; min-height: 0; flex: none; }
+  .shop.editor #shop-list { overflow: visible; flex: none; padding: 8px 0; }
+}
+/* phone landscape editor: tank on the left, parts on the right */
+@media (max-width: 900px) and (orientation: landscape) {
+  .shop-head { padding: 6px 12px; gap: 8px; }
+  .shop-head h2 { font-size: 18px; }
+  .shop.editor .shop-body { flex-direction: row; overflow: hidden; }
+  .shop.editor .ed-left { width: 50%; border-right: 1px solid var(--line); border-bottom: none; overflow-y: auto; }
+  .shop.editor .shop-right { min-height: 0; }
+  .shop.editor #ed-canvas { order: -1; margin-top: 0; position: sticky; top: 0; z-index: 2; flex: none; width: min(430px, 100%, 66vh); height: auto; border-radius: 0; background: #051a26; }
+}
+#ed-tip { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); width: min(520px, 92vw); z-index: 60; padding: 10px 14px; border-radius: 12px; background: rgba(5,22,32,.96); border: 1px solid var(--accent); font-size: 14px; line-height: 1.35; white-space: pre-line; pointer-events: none; box-shadow: 0 6px 20px rgba(0,0,0,.5); }

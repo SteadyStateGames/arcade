@@ -4,7 +4,13 @@ const Sound = {
   ctx: null, master: null, sfxGain: null, musicGain: null,
   sfxOn: true, musicOn: true, track: null, _timer: null,
   init() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    if (this.ctx) {
+      if (document.hidden) return;
+      if (this.ctx.state === 'suspended') this.ctx.resume();
+      // iOS can refuse play() on pointerdown; retry on later gestures (touchend / click)
+      if (this.bgm.el && this.bgm.el.paused && this.musicOn) this.bgm.el.play().catch(() => { });
+      return;
+    }
     try {
       this.ctx = new (window.AudioContext || window.webkitAudioContext)();
     } catch (e) { this.ctx = null; return; }

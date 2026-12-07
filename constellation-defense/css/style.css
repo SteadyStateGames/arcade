@@ -2690,3 +2690,6 @@ body.combat-focus #benchCard .bench { margin-top: 4px; }
 }
 @font-face { font-family: "Jua"; src: url("../assets/fonts/Jua-Regular.ttf") format("truetype"); font-display: swap; font-weight: 400; }
 @font-face { font-family: "Gaegu"; src: url("../assets/fonts/Gaegu-Bold.ttf") format("truetype"); font-display: swap; font-weight: 700; }
+
+/* The local play-log export is a playtest tool: only show it on ?playtest runs. */
+body:not(.human-playtest-mode) #playtestBtn { display: none; }

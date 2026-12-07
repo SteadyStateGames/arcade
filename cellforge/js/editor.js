@@ -12,7 +12,7 @@ const EDITOR = (() => {
   let undo = [];
   let mirror = true;
   let sel = null;           // selected node uid (inspector)
-  let pending = null;       // pointer down on a placed node: click selects, drag moves
+  let pending = null, listPend = null;       // pointer down on a placed node: click selects, drag moves
   let msg = '', msgT = 0;
   const icons = {};         // id -> dataURL thumbnail
 
@@ -49,6 +49,14 @@ const EDITOR = (() => {
     return best;
   }
   function say(m) { msg = m; msgT = 2.5; }
+  // touch has no hover: a tap on a part in the list shows its description
+  let tipTimer = 0;
+  function showTip(text) {
+    const el = $('ed-tip');
+    if (!el || !text) return;
+    el.textContent = text; el.classList.remove('hidden');
+    clearTimeout(tipTimer); tipTimer = setTimeout(() => el.classList.add('hidden'), 5000);
+  }
   const ROT_STEP = 15 * Math.PI / 180;
   const wrapA = a => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };
   const canRotate = id => !isBubbleId(id) && id !== 'reflector';
@@ -258,8 +266,14 @@ const EDITOR = (() => {
       select(null); refreshStats(); UI.renderShop(); SFX.play('pop');
     };
     $('shop-list').addEventListener('pointerdown', e => {
-      const tile = e.target.closest('.ptile[data-id]');
-      if (!tile || tile.classList.contains('locked')) return;
+      const tile = e.target.closest('.ptile');
+      if (!tile) return;
+      if (e.pointerType === 'touch') {   // touch: a quick vertical swipe scrolls the list; hold or sideways drag picks the part up
+        const sc = [$('shop-list'), document.querySelector('#scr-shop .shop-body')].find(el => el && el.scrollHeight > el.clientHeight + 1);
+        listPend = { id: tile.dataset.id, tip: tile.title, locked: tile.classList.contains('locked') || !tile.dataset.id, x: e.clientX, y: e.clientY, t: performance.now(), sc, top: sc ? sc.scrollTop : 0, scrolling: false };
+        return;
+      }
+      if (tile.classList.contains('locked') || !tile.dataset.id) return;
       startDrag(tile.dataset.id, e);
     });
     cv.addEventListener('pointerdown', e => {
@@ -296,10 +310,22 @@ const EDITOR = (() => {
       else if ((e.code === 'Delete' || e.code === 'Backspace') && sel) remove(sel);
     });
     window.addEventListener('pointermove', e => {
+      if (listPend) {
+        const lp = listPend, dx = e.clientX - lp.x, dy = e.clientY - lp.y;
+        if (lp.scrolling) { if (lp.sc) lp.sc.scrollTop = lp.top - dy; return; }
+        if (Math.hypot(dx, dy) < 8) return;
+        if (!lp.locked && (performance.now() - lp.t > 220 || Math.abs(dx) > Math.abs(dy) || !lp.sc)) { listPend = null; startDrag(lp.id, e); }
+        else { lp.scrolling = true; return; }
+      }
       if (pending && !drag && Math.hypot(e.clientX - pending.x, e.clientY - pending.y) > 5) { const pd = pending; pending = null; startDrag(pd.id, e, pd.uid); }
       moveGhost(e);
     });
+    window.addEventListener('pointercancel', () => {
+      listPend = null; pending = null;
+      if (drag) { drag = null; $('ed-ghost').classList.add('hidden'); UI.previewEditor(null); }
+    });
     window.addEventListener('pointerup', e => {
+      if (listPend) { const lp = listPend; listPend = null; if (!lp.scrolling) showTip(lp.tip); return; }
       if (pending) { const pd = pending; pending = null; select(pd.uid); SFX.play('click'); return; }
       endDrag(e);
     });

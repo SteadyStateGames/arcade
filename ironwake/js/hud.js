@@ -77,8 +77,14 @@ const HUD = {
       ctx.fillStyle = txt === 'DEFEAT' ? '#ff6a5a' : '#ffd36b'; ctx.fillText(txt, W / 2, H / 2);
     }
     if (this.helpCard) this.drawTip(ctx, this.helpCard);
-    else if (this.helpMode) { const m = this.mouse; if (m.x >= 0) this.drawTip(ctx, { x: m.x, y: m.y, lines: ['Help', 'Click anything to learn about it · Esc cancels'] }); }
+    else if (this.helpMode) { const m = this.mouse; if (m.x >= 0) this.drawTip(ctx, { x: m.x, y: m.y, lines: ['Help', this.touch ? 'Tap anything to learn about it' : 'Click anything to learn about it · Esc cancels'] }); }
     else if (this.hoverTip && !this.popup) this.drawTip(ctx, this.hoverTip);
+  },
+  // on touch screens a long press does what right-click does, and the wheel / A D volley pick is the − / + buttons
+  touchTip(lines) {
+    if (!this.touch || !lines) return lines;
+    return lines.map(t => typeof t !== 'string' ? t : t.replace(/Wheel \/ A D: volley/g, '− / +: volley')
+      .replace(/Right-click/g, 'Hold').replace(/right-click/g, 'hold').replace(/\bClick\b/g, 'Tap').replace(/\bclick\b/g, 'tap'));
   },
   // help mode: what is under the click (a button's own tooltip, a unit, a building or the sea)
   helpAt(x, y) {
@@ -197,7 +203,7 @@ const HUD = {
     this.regions.push(r);
     const m = this.mouse;
     r.hover = m.x >= x && m.x <= x + w && m.y >= y && m.y <= y + h;
-    if (r.hover && r.tip) this.hoverTip = { x: m.x, y: m.y, lines: r.tip, design: r.design || null };
+    if (r.hover && r.tip) this.hoverTip = { x: m.x, y: m.y, lines: this.touchTip(r.tip), design: r.design || null };
     return r;
   },
 
@@ -562,9 +568,9 @@ const HUD = {
     }
     // volley pick: [−] n [+]
     const bx = x + 3, by = y + h - 17;
-    const minus = this.region(bx, by, 13, 13, { act: () => { sel[key] = Math.max(0, Math.min(sel[key] | 0, n) - 1); }, tip: ['Volley −1'] });
-    const plus = this.region(bx + 28, by, 13, 13, { act: () => { sel[key] = Math.min(n, (sel[key] | 0) + 1); }, tip: ['Volley +1'] });
-    for (const [b, t] of [[minus, '−'], [plus, '+']]) { ctx.fillStyle = b.hover ? '#6a3a1a' : '#2a1a0e'; ctx.fillRect(b.x, b.y, 13, 13); ctx.strokeStyle = '#8a5a2a'; ctx.lineWidth = 1; ctx.strokeRect(b.x + 0.5, b.y + 0.5, 12, 12); ctx.fillStyle = '#ffd9b8'; ctx.fillRect(b.x + 3, b.y + 6, 7, 2); if (t === '+') ctx.fillRect(b.x + 5.5, b.y + 3.5, 2, 7); }
+    const minus = this.region(bx - 3, by - 4, 20, 21, { act: () => { sel[key] = Math.max(0, Math.min(sel[key] | 0, n) - 1); }, tip: ['Volley −1'] });
+    const plus = this.region(bx + 24, by - 4, 20, 21, { act: () => { sel[key] = Math.min(n, (sel[key] | 0) + 1); }, tip: ['Volley +1'] });
+    for (const [b, t] of [[minus, '−'], [plus, '+']]) { const bx0 = t === '+' ? bx + 28 : bx; ctx.fillStyle = b.hover ? '#6a3a1a' : '#2a1a0e'; ctx.fillRect(bx0, by, 13, 13); ctx.strokeStyle = '#8a5a2a'; ctx.lineWidth = 1; ctx.strokeRect(bx0 + 0.5, by + 0.5, 12, 12); ctx.fillStyle = '#ffd9b8'; ctx.fillRect(bx0 + 3, by + 6, 7, 2); if (t === '+') ctx.fillRect(bx0 + 5.5, by + 3.5, 2, 7); }
     ctx.fillStyle = picked ? '#ff8a4a' : '#5b5248'; ctx.font = 'bold 12px Rivet, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(picked, bx + 21, by + 11);
   },
 
@@ -849,7 +855,7 @@ const HUD = {
     if (this.helpMode) {   // help: explain what was clicked (the '?' button itself just toggles it)
       const hb = { x: W / 2 + 184, y: 12, w: 40, h: 40 };
       if (!(x >= hb.x && x <= hb.x + hb.w && y >= hb.y && y <= hb.y + hb.h)) {
-        this.helpMode = false; const lines = this.helpAt(x, y); if (lines) this.helpCard = { x, y, lines }; SFX.play('click'); return;
+        this.helpMode = false; const lines = this.touchTip(this.helpAt(x, y)); if (lines) this.helpCard = { x, y, lines }; SFX.play('click'); return;
       }
     }
     for (let i = this.regions.length - 1; i >= 0; i--) {
@@ -1013,10 +1019,24 @@ const Stage = {
     this.canvas = document.getElementById('game');
     this.ctx = this.canvas.getContext('2d');
     window.addEventListener('resize', () => this.fit());
+    window.addEventListener('orientationchange', () => setTimeout(() => this.fit(), 200));
     this.fit();
     this.canvas.addEventListener('pointermove', e => { const p = this.toWorld(e); HUD.mouse = p; });
     this.canvas.addEventListener('pointerleave', () => { HUD.mouse = { x: -1, y: -1 }; });
-    this.canvas.addEventListener('pointerdown', e => { const p = this.toWorld(e); HUD.mouse = p; HUD.click(p.x, p.y, e.button); });
+    // touch: a tap is a left click on release, a long press (0.5 s) is a right click (refit, build missile, aim artillery)
+    HUD.touch = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+    window.addEventListener('pointerdown', e => { HUD.touch = e.pointerType === 'touch'; }, { capture: true });
+    this.canvas.addEventListener('pointerdown', e => {
+      const p = this.toWorld(e); HUD.mouse = p;
+      if (e.pointerType !== 'touch') { HUD.click(p.x, p.y, e.button); return; }
+      if (this.touch) clearTimeout(this.touch.timer);
+      const t = this.touch = { id: e.pointerId, p, timer: setTimeout(() => { if (this.touch === t) { this.touch = null; HUD.click(p.x, p.y, 2); } }, 500) };
+    });
+    this.canvas.addEventListener('pointerup', e => {
+      const t = this.touch; if (!t || t.id !== e.pointerId) return;
+      clearTimeout(t.timer); this.touch = null; HUD.click(t.p.x, t.p.y, 0);
+    });
+    this.canvas.addEventListener('pointercancel', () => { if (this.touch) { clearTimeout(this.touch.timer); this.touch = null; } });
     this.canvas.addEventListener('contextmenu', e => e.preventDefault());
     this.canvas.addEventListener('wheel', e => { const hm = HUD.hoverMissile; if (!hm || !Game.G) return; e.preventDefault(); HUD.adjustPick(hm.side, hm.key, e.deltaY < 0 ? 1 : -1); }, { passive: false });
     // the refit panel opens under the cursor on right-click: keep the browser menu from covering it
@@ -1025,6 +1045,10 @@ const Stage = {
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
       if (HUD.key(e)) e.preventDefault();
     });
+    // leaving the tab or window pauses a single-player match (online matches can't pause)
+    const away = () => { if (Game.G && Game.running && !Game.paused && !Game.net && !Game.G.cfg.demo && !Game.G.over) UI.pause(); };
+    document.addEventListener('visibilitychange', () => { if (document.hidden) away(); });
+    window.addEventListener('blur', away);
     let last = performance.now();
     const loop = (now) => {
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
@@ -1040,7 +1064,9 @@ const Stage = {
     requestAnimationFrame(loop);
   },
   fit() {
-    const vw = window.innerWidth, vh = window.innerHeight;
+    // clientWidth/Height: on phones innerWidth grows to the zoomed-out layout width while the 1920px stage loads
+    const de = document.documentElement;
+    const vw = de.clientWidth || window.innerWidth, vh = de.clientHeight || window.innerHeight;
     const s = Math.min(vw / W, vh / H);
     this.s = s;
     const dpr = Math.min(2, window.devicePixelRatio || 1);

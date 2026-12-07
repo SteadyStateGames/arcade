@@ -88,5 +88,11 @@ const SFX = (() => {
     return muted;
   }
 
+  document.addEventListener('visibilitychange', () => {
+    if (!ac) return;
+    if (document.hidden) ac.suspend(); else ac.resume();
+  });
+  ['touchend', 'click'].forEach(ev => window.addEventListener(ev, () => { if (ac && ac.state === 'suspended' && !document.hidden) ac.resume(); }, { capture: true }));
+
   return { init, play, toggle, get muted() { return muted; } };
 })();

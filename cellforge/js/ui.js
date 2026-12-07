@@ -67,7 +67,7 @@ const UI = (() => {
       SFX.init(); SFX.play('click');
       if (loadSave() && !confirmNew) {
         confirmNew = true;
-        $('btn-story').innerHTML = 'Overwrite saved story? <small>Click again to start fresh</small>';
+        $('btn-story').innerHTML = 'Overwrite saved story? <small>Tap again to start fresh</small>';
         $('btn-story').classList.add('warn');
         return;
       }
@@ -87,6 +87,8 @@ const UI = (() => {
     $('btn-quit').onclick = () => showMenu();
     $('btn-modify').onclick = () => { SFX.init(); if (G.state === 'play' && G.player.alive) openShop('play'); };
     $('btn-modify').addEventListener('mousedown', e => e.stopPropagation());
+    $('btn-pause').onclick = () => { SFX.play('click'); pause(); };
+    $('hud-abilslot').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (G.state === 'play') useAbility(); });
     $('shop-close').onclick = closeShop;
     $('b-levelup').onclick = () => { if (payLevelUp()) { flashLevel(1); renderShop(); updateHUD(true); } };
     $('b-levelup').onmouseenter = () => { previewEditor({ level: true }); };
@@ -122,7 +124,7 @@ const UI = (() => {
   function pause() {
     if (G.state !== 'play') return;
     G.state = 'pause';
-    input.left = false; input.right = false;
+    input.left = false; input.right = false; touchReset();
     $('btn-pause-sound').textContent = soundLabel();
     $('pause-note').textContent = G.mode === 'story'
       ? 'Story saves a checkpoint each time you enter a map. Quitting resumes from that checkpoint — parts you discovered are always kept.'
@@ -213,7 +215,7 @@ const UI = (() => {
     if (!G.stats) return;
     shopReturn = ret || 'play';
     G.state = 'shop';
-    input.left = false; input.right = false;
+    input.left = false; input.right = false; touchReset();
     hover = null; newParts = 0;
     EDITOR.opened();
     $('toasts').style.visibility = 'hidden';
@@ -224,7 +226,7 @@ const UI = (() => {
   }
   function closeShop() {
     if (EDITOR.dragging) return;
-    hide('scr-shop');
+    hide('scr-shop'); hide('ed-tip');
     // a lighter class holds fewer bubbles: the overflow spills out around you as food
     if (G.B > G.stats.cap) {
       const ex = Math.floor(G.B - G.stats.cap); G.B = G.stats.cap;
@@ -268,8 +270,8 @@ const UI = (() => {
     }
     // right-click ability chooser
     $('ed-abil').innerHTML = s.abilities.length
-      ? 'Right-click ability: ' + s.abilities.map(id => `<button class="abchip${G.ability === id ? ' on' : ''}" data-rmb="${id}">${PARTS[id].icon} ${PARTS[id].name}</button>`).join('')
-      : '<span class="sub">Attach an ability part to use right-click.</span>';
+      ? 'Active ability: ' + s.abilities.map(id => `<button class="abchip${G.ability === id ? ' on' : ''}" data-rmb="${id}">${PARTS[id].icon} ${PARTS[id].name}</button>`).join('')
+      : '<span class="sub">Attach an ability part to get an active ability.</span>';
     // palette
     let h = '';
     const used = {}; for (const n of G.design.nodes) used[n.id] = (used[n.id] || 0) + 1;

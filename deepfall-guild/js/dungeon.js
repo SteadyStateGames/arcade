@@ -163,7 +163,7 @@ const Dungeon = {
     if (!G.tutorial) {
       G.tutorial = true; Guild.save();
       setTimeout(() => UI.modal({
-        title: 'Into the Deep', body: `<p>Move with <b>WASD / arrow keys</b> or <b>click a tile</b>. Monsters only move when you do.</p>
+        title: 'Into the Deep', body: `<p>Move with <b>WASD / arrow keys</b> or <b>tap a tile</b>. Monsters only move when you do.</p>
           <p>Walk into a monster pack to fight it. Your squad battles on its own. Find the <b>stairs</b> to go deeper, and smash pots for gold.</p>
           <p>Loot only counts once you get home: drink a <b>Homeward Tonic</b> from your bag (B) when the party is hurt.</p>`,
         buttons: [{ label: 'Let\'s dive', cls: 'primary' }],
@@ -1033,7 +1033,7 @@ const Dungeon = {
     c.fillRect(ox + this.px * k - 1, oy + this.py * k - 1, k + 2, k + 2);
     if (big) {
       c.fillStyle = '#f0e6d0'; c.font = '16px "Pixelify Sans", monospace'; c.textAlign = 'center';
-      c.fillText(`${this.dg.name} · Floor ${G.dive.floor}/${this.dg.floors}   (M or click to close)`, Game.W / 2, oy - 14);
+      c.fillText(`${this.dg.name} · Floor ${G.dive.floor}/${this.dg.floors}   (M or tap to close)`, Game.W / 2, oy - 14);
     }
   },
 };

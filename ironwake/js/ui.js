@@ -618,6 +618,7 @@ const UI = {
     this.hide();
     Game.onEnd = r => this.result(r);
     HUD.popup = null;
+    HUD.place = HUD.aim = HUD.mAim = HUD.moveAir = HUD.helpCard = null; HUD.helpMode = false;   // a restart must not carry an aim or order over
     Game.start(cfg);
   },
 
@@ -1247,8 +1248,7 @@ const UI = {
         <div class="srow"><label>Screen shake</label><button class="opt ${Game.noShake ? '' : 'on'}" id="shake">${Game.noShake ? 'Off' : 'On'}</button></div>
         <div class="srow"><label>Controls</label><button class="opt" id="keys">Key bindings</button></div>
         <div class="srow"><label>Premades shown</label>${[0, 1, 2, 3].map(t => `<button class="opt ${Save.data.hideTiers[t] ? '' : 'on'}" data-tier="${t}">Tier ${t + 1}</button>`).join('')}</div>
-        <div class="srow"><label>Match logs</label><button class="opt" id="mlogs" ${typeof MatchLog !== 'undefined' && MatchLog.all().length ? '' : 'disabled'}>Export ${typeof MatchLog !== 'undefined' ? MatchLog.all().length : 0} games</button></div>
-        <p class="dim">Credits: ship, cannon and effect sprites from the CraftPix "Top Down Military Boats" pack. Music: Ocean &amp; Sailing collection from your Suno library. Fonts: SSG Rivet &amp; SSG Relay (OFL).</p>
+        <p class="dim">Credits: ship, cannon and effect sprites from the CraftPix "Top Down Military Boats" pack. Music: Ocean &amp; Sailing collection, made with Suno. Fonts: SSG Rivet &amp; SSG Relay (OFL).</p>
         <div class="row end"><button data-a="back" class="primary">Back</button></div>
       </div>`);
     el.querySelector('#mv').addEventListener('input', e => MUSIC.setVol(+e.target.value));

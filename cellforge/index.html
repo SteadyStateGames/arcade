@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="data:,">
 <title>Bubble Armada</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -32,6 +33,8 @@
   </div>
 
   <canvas id="minimap" width="170" height="170"></canvas>
+  <button id="btn-pause" aria-label="Pause">II</button>
+  <div id="tstick"><i></i></div>
 
   <div id="hud-abil">
     <div class="slot"><span class="key">LMB</span><span id="hud-primary">Bubble Blaster</span></div>
@@ -54,7 +57,6 @@
 <div id="scr-menu" class="screen">
   <div class="menu-box">
     <h1 class="logo">BUBBLE ARMADA</h1>
-    <div class="tagline">Build your bubble tank · discover parts · pop or be popped</div>
     <div class="menu-buttons">
       <button id="btn-continue" class="btn primary hidden">Continue Story <small id="continue-info"></small></button>
       <button id="btn-story" class="btn primary">New Story <small>12 maps + final boss</small></button>
@@ -80,6 +82,7 @@
           <li><b>Q</b> — swap between installed abilities</li>
           <li><b>B / Tab</b> — Modify Tank (pauses) · <b>L</b> — level up while building</li>
           <li><b>Esc</b> — pause · <b>M</b> — mute</li>
+          <li><b>Touch</b> — drag on the left half to swim · hold on the right half to aim and fire · tap the ability button to use it · <b>II</b> pauses</li>
         </ul>
       </div>
       <div>
@@ -118,7 +121,7 @@
 <div id="scr-diet" class="screen hidden">
   <div class="card-box wide diet-box">
     <h2>Choose your diet</h2>
-    <div class="sub center">What you can eat shapes how you play. Discover the other intake later to become an omnivore.</div>
+    <div class="sub center">Discover the other mouth later to become an omnivore.</div>
     <div class="diet-grid">
       <button class="diet-card herb" data-diet="filter">
         <span class="diet-ico">❦</span><span class="diet-title">Herbivore</span>
@@ -179,6 +182,7 @@
   </div>
 </div>
 <img id="ed-ghost" class="hidden" alt="">
+<div id="ed-tip" class="hidden"></div>
 
 <!-- ================= PAUSE ================= -->
 <div id="scr-pause" class="screen hidden">
@@ -234,7 +238,6 @@
 <div id="scr-victory" class="screen hidden">
   <div class="card-box">
     <h2>Victory!</h2>
-    <div class="sub">The Mothership has popped. The oceans are yours.</div>
     <div id="victory-info" class="stats-list"></div>
     <div class="menu-buttons">
       <button class="btn primary" data-menu>Main Menu</button>

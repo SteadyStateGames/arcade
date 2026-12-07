@@ -218,7 +218,8 @@ b { font-weight: 700; }
 
 /* ---------- responsive ---------- */
 @media (max-width: 860px) {
-  .g-main { grid-template-columns: 1fr; overflow-y: auto; }
+  .g-main { grid-template-columns: 1fr; grid-auto-rows: max-content; overflow-y: auto; }
+  .g-left { overflow: visible; }
   .g-right { min-height: 480px; }
   .unit-sheet { grid-template-columns: 1fr; }
   .hud-unit { width: 170px; }
@@ -230,7 +231,7 @@ b { font-weight: 700; }
 @media (max-width: 560px) {
   .hud-party { top: auto; bottom: 80px; flex-direction: row; flex-wrap: wrap; left: 8px; right: 8px; }
   .hud-unit { width: calc(50% - 4px); }
-  .hud-log { bottom: 170px; }
+  .hud-log { top: 112px; bottom: auto; }
   .hud-btn { min-width: 52px; padding: 4px 6px; }
   .hud-btn kbd { display: none; }
   .bp-heroes { flex-wrap: wrap; }

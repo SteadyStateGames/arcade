@@ -94,6 +94,8 @@ const Battle = {
     this.groundTop = Math.max(this.AH * 0.28, hz + IH * k * 0.08);
     this.groundBot = Math.min(this.AH - 6, fl - 6);
     if (this.groundBot - this.groundTop < this.AH * 0.3) this.groundTop = this.groundBot - this.AH * 0.3;
+    // short screens (phone landscape): keep headroom so the back lane's sprites and HP bars stay on screen
+    if (this.groundTop < 100 && this.groundBot - 100 >= 120) this.groundTop = 100;
     this.ux = this.W / 1280;
   },
   laneY(l) { return this.groundTop + (this.groundBot - this.groundTop) * (0.18 + l * 0.32); },

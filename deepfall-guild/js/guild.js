@@ -30,7 +30,7 @@ const GuildScene = {
       </div>
       <div class="g-main">
         <div class="g-left panel">
-          <div class="section-title">Squad Formation <span class="dim small">· click two slots to swap</span></div>
+          <div class="section-title">Squad Formation <span class="dim small">· tap two slots to swap</span></div>
           <div class="formation"></div>
           <div class="squad-power"></div>
           <button class="btn primary big travel-btn">${gl('map')} World Map &amp; Dive</button>

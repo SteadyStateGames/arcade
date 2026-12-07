@@ -42,7 +42,7 @@ const G = {
   trialLeft: 0, mapTime: 0, mapCollected: 0,
 };
 let UID = 0;
-const input = { keys: {}, mx: 0, my: 0, left: false, right: false, tap: false };
+const input = { keys: {}, mx: 0, my: 0, left: false, right: false, tap: false, sx: 0, sy: 0 };
 
 // ---------- tank / stats ----------
 const levelCost = () => 100 * G.L;
@@ -586,6 +586,10 @@ function updatePlayer(dt) {
   let ix = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0);
   let iy = (K.KeyS || K.ArrowDown ? 1 : 0) - (K.KeyW || K.ArrowUp ? 1 : 0);
   const il = Math.hypot(ix, iy); if (il > 0) { ix /= il; iy /= il; }
+  else {   // touch stick: small dead zone, full speed from ~70% deflection
+    const sl = Math.hypot(input.sx, input.sy);
+    if (sl > 0.15) { const k = Math.min(1, sl / 0.7) / sl; ix = input.sx * k; iy = input.sy * k; }
+  }
   p.inX = ix; p.inY = iy;
 
   let leeches = 0; for (const e of G.enemies) if (e.attached) leeches++;
@@ -1865,7 +1869,7 @@ function collectBubbles(v) {
   if (G.B >= s.cap && before < s.cap) UI.toast('Bubbles full! Open Modify Tank (B) to level up.', 2200);
   if (!G.affordHinted && canLevelUp()) {
     G.affordHinted = true; SFX.play('afford');
-    UI.toast('You can afford a level up! Press B or click MODIFY TANK', 3200);
+    UI.toast('You can afford a level up! Open MODIFY TANK', 3200);
   }
 }
 
@@ -1999,9 +2003,9 @@ function updateCamera(dt) {
 }
 
 const HINTS = [
-  [1, 'WASD to swim · Mouse to aim · Hold LEFT CLICK to fire. Your BUBBLES are your health!'],
+  [1, () => document.body.classList.contains('touch') ? 'Drag on the left half to swim · Hold on the right half to aim and fire. Your BUBBLES are your health!' : 'WASD to swim · Mouse to aim · Hold LEFT CLICK to fire. Your BUBBLES are your health!'],
   [8, () => G.stats.herb ? 'Herbivore: nose your mouth into green kelp blooms, then steer the green bubbles into your mouth.' : 'Carnivore: pop enemy tanks, then steer your mouth into the orange meat bubbles.'],
-  [16, 'Pop tanks carrying parts you lack to DISCOVER them, then install them in Modify Tank (B).'],
+  [16, 'Pop tanks carrying parts you lack to DISCOVER them, then install them in Modify Tank.'],
   [24, 'Spend bubbles to level up (more slots & capacity). Run out of bubbles and you shrink a level!'],
   [32, 'Follow the red arrow to the boss. Its portal takes you to the next map AND levels you up.'],
 ];
@@ -2053,10 +2057,53 @@ window.addEventListener('keydown', e => {
   UI.onKey(e.code);
 });
 window.addEventListener('keyup', e => { input.keys[e.code] = false; });
-window.addEventListener('blur', () => { input.keys = {}; input.left = false; input.right = false; if (G.state === 'play') UI.pause(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && G.state === 'play') UI.pause(); });
-window.addEventListener('mousemove', e => { input.mx = e.clientX; input.my = e.clientY; });
+// ---- touch: drag on the left half = swim stick, hold on the right half = aim & fire ----
+const TOUCH = { move: null, aim: null, last: 0 };
+const isTouchPtr = e => e.pointerType === 'touch' || e.pointerType === 'pen';
+function stickShow(x, y, kx, ky) {
+  const el = document.getElementById('tstick');
+  if (x == null) { el.classList.remove('on'); return; }
+  el.classList.add('on'); el.style.left = x + 'px'; el.style.top = y + 'px';
+  el.firstChild.style.transform = `translate(${kx}px, ${ky}px)`;
+}
+function touchReset() { TOUCH.move = null; TOUCH.aim = null; input.sx = 0; input.sy = 0; input.left = false; stickShow(null); }
+window.addEventListener('pointerdown', e => { document.body.classList.toggle('touch', isTouchPtr(e)); if (isTouchPtr(e)) TOUCH.last = performance.now(); }, { capture: true });
+canvas.addEventListener('pointerdown', e => {
+  if (!isTouchPtr(e)) return;
+  SFX.init();
+  if (G.state !== 'play') return;
+  e.preventDefault();
+  if (e.clientX < VW * 0.5) {
+    if (TOUCH.move) return;
+    TOUCH.move = { id: e.pointerId, x0: e.clientX, y0: e.clientY };
+    input.sx = 0; input.sy = 0; stickShow(e.clientX, e.clientY, 0, 0);
+  } else {
+    if (TOUCH.aim) return;
+    TOUCH.aim = { id: e.pointerId };
+    input.mx = e.clientX; input.my = e.clientY; input.left = true; input.tap = true;
+  }
+});
+window.addEventListener('pointermove', e => {
+  if (!isTouchPtr(e)) return;
+  if (TOUCH.move && e.pointerId === TOUCH.move.id) {
+    const R = 55; let dx = e.clientX - TOUCH.move.x0, dy = e.clientY - TOUCH.move.y0;
+    const l = Math.hypot(dx, dy); if (l > R) { dx *= R / l; dy *= R / l; }
+    input.sx = dx / R; input.sy = dy / R;
+    stickShow(TOUCH.move.x0, TOUCH.move.y0, dx, dy);
+  } else if (TOUCH.aim && e.pointerId === TOUCH.aim.id) { input.mx = e.clientX; input.my = e.clientY; }
+});
+function touchEnd(e) {
+  if (TOUCH.move && e.pointerId === TOUCH.move.id) { TOUCH.move = null; input.sx = 0; input.sy = 0; stickShow(null); }
+  if (TOUCH.aim && e.pointerId === TOUCH.aim.id) { TOUCH.aim = null; input.left = false; }
+}
+window.addEventListener('pointerup', touchEnd);
+window.addEventListener('pointercancel', touchEnd);
+
+window.addEventListener('blur', () => { input.keys = {}; input.left = false; input.right = false; touchReset(); if (G.state === 'play') UI.pause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { touchReset(); if (G.state === 'play') UI.pause(); } });
+window.addEventListener('mousemove', e => { if (performance.now() - TOUCH.last < 1000) return; input.mx = e.clientX; input.my = e.clientY; });
 canvas.addEventListener('mousedown', e => {
+  if (performance.now() - TOUCH.last < 1000) return;   // compatibility mouse events after a touch
   SFX.init();
   if (e.button === 0) { input.left = true; input.tap = true; }
   if (e.button === 2) { input.right = true; if (G.state === 'play') useAbility(); }

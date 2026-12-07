@@ -1,14 +1,17 @@
 <!doctype html>
 <html lang="en">
-  <head><script src="./assets/_rundot_bootstrap.36a5f95f.js" defer></script>
+  <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta name="theme-color" content="#080e19" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>Pulse Drift</title>
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
-    <script type="module" crossorigin src="./assets/index-B1OwX2wW.js"></script>
+    <script type="module" crossorigin src="./assets/index-CQmZf8t1.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/preload-helper-BaNbYf_w.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-B2eL13SW.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-CY5CNl9o.css">
   </head>
   <body>
     <main id="app">
@@ -27,7 +30,7 @@
             <button id="control-mode" class="control-mode" role="switch" aria-label="Mouse controls" aria-checked="false"><span>Mobile</span><span>Mouse</span></button>
             <button class="primary" id="play" disabled>Play</button>
             <button class="upgrade-card" id="shop" hidden><span class="upgrade-heading">Upgrades <span id="menu-upgrade-price">All four · 250 Bits</span></span><span class="upgrade-benefits">Ad-free revives · Purple dash · +2 HP · 3 dashes</span></button>
-            <div class="menu-links"><button id="leaderboard">Leaderboard</button><button id="boosts" hidden>Bonuses</button><button id="settings">Settings</button></div>
+            <div class="menu-links"><button id="leaderboard" hidden>Leaderboard</button><button id="boosts" hidden>Bonuses</button><button id="settings">Settings</button></div>
           </div>
         </section>
         <section class="overlay" id="paused" hidden>
@@ -44,7 +47,7 @@
                 <div><span>All time</span><strong data-rank="alltime">…</strong><small data-rank-score="alltime"></small></div>
               </div>
             </section>
-            <button class="primary continue-button" id="revive" hidden><svg id="revive-ad-icon" aria-label="Watch ad" role="img" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 8l6 4-6 4z" fill="currentColor"/></svg><span>Continue with full lives</span></button><p class="status" id="revive-status" role="status" hidden></p><button class="primary" id="again">Play again</button><p class="status" id="score-status" role="status"></p><div class="menu-links"><button id="result-leaderboard">Leaderboard</button><button id="home">Menu</button></div>
+            <button class="primary continue-button" id="revive" hidden><svg id="revive-ad-icon" aria-label="Watch ad" role="img" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 8l6 4-6 4z" fill="currentColor"/></svg><span>Continue with full lives</span></button><p class="status" id="revive-status" role="status" hidden></p><button class="primary" id="again">Play again</button><p class="status" id="score-status" role="status"></p><div class="menu-links"><button id="result-leaderboard" hidden>Leaderboard</button><button id="home">Menu</button></div>
           </div>
         </section>
       </div>
@@ -98,7 +101,7 @@
         <div class="tutorial-shot yellow dash-demo"><svg viewBox="0 0 140 48" aria-hidden="true"><path d="M76 8L68 20H84zM76 28L68 40H84z" fill="currentColor"/><path class="dash-streak" d="M12 24H105" stroke="#aaf1ea" stroke-width="4"/><path class="demo-ship" d="M12 0L-9-8l4 8-4 8z" fill="#aaf1ea" transform="translate(108 24)"/></svg><strong>Yellow: dash through</strong></div>
         <div class="tutorial-shot red dash-demo"><svg viewBox="0 0 140 48" aria-hidden="true"><path d="M76 8L68 20H84zM76 28L68 40H84z" fill="currentColor"/><path class="dash-streak" d="M12 24H105" stroke="#aaf1ea" stroke-width="4"/><path class="demo-ship" d="M12 0L-9-8l4 8-4 8z" fill="#ff5d67" transform="translate(108 24)"/><circle class="demo-impact" cx="76" cy="24" r="14" fill="none" stroke="currentColor" stroke-width="3"/></svg><strong>Red: dash still hurts</strong></div>
       </div>
-      <div class="tutorial-rules"><p><span class="yellow">Yellow</span> + <span class="orange">orange</span>: dash through</p><p><span class="purple">Purple</span>: dash through with upgrade</p><p><span class="red">Red</span> + <span class="blue">blue</span>: always dodge</p></div>
+      <div class="tutorial-rules"><p><span class="yellow">Yellow</span> + <span class="orange">orange</span>: dash through</p><p><span class="red">Red</span>, <span class="purple">purple</span> + <span class="blue">blue</span>: always dodge</p></div>
       <div class="tutorial-input"><p>Touch + drag, WASD or arrow keys to steer</p><p>DASH, Space or Shift to dash</p><p>E or / to pause</p></div>
       <button class="primary" id="tutorial-done" data-close>Play now</button>
     </dialog>

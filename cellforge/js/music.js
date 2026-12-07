@@ -46,13 +46,19 @@ const MUSIC = (() => {
     if (unlocked) startTrack();
   }
   function unlock() {
-    if (unlocked) return;
-    unlocked = true;
-    if (mood) startTrack();
+    if (!unlocked) { unlocked = true; if (mood) startTrack(); return; }
+    // iOS can refuse play() on pointerdown; retry on the next gesture (touchend / click count there)
+    if (cur && cur.paused && !document.hidden) { const a = cur; a.play().then(() => fadeTo(a, target())).catch(() => {}); }
   }
   function setDuck(d) { duck = d; if (cur) fadeTo(cur, target()); }
   function refresh() { if (cur) cur.volume = target(); }
 
-  ['pointerdown', 'keydown'].forEach(ev => window.addEventListener(ev, unlock, { once: false, capture: true }));
+  ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'].forEach(ev => window.addEventListener(ev, unlock, { once: false, capture: true }));
+  // stop the music while the tab is hidden; pick it back up when it returns
+  document.addEventListener('visibilitychange', () => {
+    if (!cur) return;
+    if (document.hidden) cur.pause();
+    else if (unlocked) { const a = cur; a.play().then(() => fadeTo(a, target())).catch(() => {}); }
+  });
   return { set, setDuck, refresh, unlock };
 })();

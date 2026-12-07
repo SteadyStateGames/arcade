@@ -16,7 +16,13 @@ const Game = {
       const r = this.canvas.getBoundingClientRect();
       this.scene && this.scene.onPointer && this.scene.onPointer(e.clientX - r.left, e.clientY - r.top, e);
     });
-    window.addEventListener('pointerdown', () => Sound.init(), { capture: true });
+    ['pointerdown', 'touchend', 'click'].forEach(ev => window.addEventListener(ev, () => Sound.init(), { capture: true }));
+    // stop music and sound while the tab is hidden
+    document.addEventListener('visibilitychange', () => {
+      if (!Sound.ctx) return;
+      if (document.hidden) { Sound.ctx.suspend(); if (Sound.bgm.el) Sound.bgm.el.pause(); }
+      else Sound.init();
+    });
     // buttons should not keep focus (Enter/Space are game keys)
     document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b && !b.closest('.modal')) b.blur(); });
     window.addEventListener('blur', () => { if (this.scene && this.scene.onBlur) this.scene.onBlur(); });
@@ -77,7 +83,7 @@ const Loading = {
     c.fillText('DEEPFALL GUILD', W / 2, H / 2 - 24);
     c.fillStyle = '#2d2340'; c.fillRect(W / 2 - 150, H / 2, 300, 12);
     c.fillStyle = '#f0c64e'; c.fillRect(W / 2 - 150, H / 2, 300 * this.p, 12);
-    c.fillStyle = '#9a8fae'; c.font = '15px "Pixelify Sans", monospace'; c.fillText('Lighting the lanterns…', W / 2, H / 2 + 40);
+    c.fillStyle = '#9a8fae'; c.font = '15px "Pixelify Sans", monospace'; c.fillText('Loading…', W / 2, H / 2 + 40);
   },
 };
 
@@ -94,9 +100,7 @@ const Title = {
     const has = Guild.hasSave() && Guild.load();
     box.innerHTML = `
       <div class="logo"><div class="logo-top">DEEPFALL</div><div class="logo-bot">GUILD</div></div>
-      <div class="tagline">Recruit a team of divers. Plunder the depths. Make it home.</div>
-      <div class="title-buttons"></div>
-      <div class="title-foot dim small">A Mix &amp; Match Arcade original · dungeon diving × guild management</div>`;
+      <div class="title-buttons"></div>`;
     const bb = box.querySelector('.title-buttons');
     if (has) {
       const c = U.el('button', 'btn primary big', 'Continue');
@@ -167,7 +171,7 @@ function showHowTo() {
     title: 'How to Play', wide: true, body: `
     <div class="howto">
       <p><b>Build a squad.</b> Hire divers at the Tavern (up to 10 on the roster) and field 4 of them, rising to 5 and 6 as your fame grows. The front row charges in; the back row shoots and casts from safety.</p>
-      <p><b>Dive.</b> Pick a dungeon on the World Map. Explore one step at a time (WASD / arrows, or click a tile); monsters move when you move. Smash pots, open chests, find the stairs. Every class has a <b>map passive</b>: Prowlers sniff out chests, Arcanists sense the stairs, Rangers see further, Clerics heal on the move.</p>
+      <p><b>Dive.</b> Pick a dungeon on the World Map. Explore one step at a time (WASD / arrows, or tap a tile); monsters move when you move. Smash pots, open chests, find the stairs. Every class has a <b>map passive</b>: Prowlers sniff out chests, Arcanists sense the stairs, Rangers see further, Clerics heal on the move.</p>
       <p><b>Battles fight themselves.</b> Walk into a pack and your squad charges, shoots and casts skills automatically. Speed it up or skip it. You win battles <i>before</i> they start: levels, gear and formation.</p>
       <p><b>Two loops of power.</b> Gear found on a dive makes you stronger right away, but it's <b>only yours once you get home</b> (Homeward Tonic or a waystone). Back at the guild, gold buys <b>Training</b> levels and <b>Forge</b> upgrades that last forever.</p>
       <p><b>Get famous.</b> Each dungeon ends in a boss. Conquering one earns fame and opens the next dungeon. Fame ranks unlock squad slots, higher training caps and forge levels. Defeat the Pale Countess at the bottom of the Abyss to win.</p>

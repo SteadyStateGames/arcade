@@ -105,7 +105,7 @@ const UI = {
         <div class="us-right">
           <div class="slot-tabs"></div>
           <div class="equipped"></div>
-          <div class="cand-title dim small">${opt.sourceName || 'Vault'} — click an item to equip</div>
+          <div class="cand-title dim small">${opt.sourceName || 'Vault'} — tap an item to equip</div>
           <div class="cand-list"></div>
         </div>`;
       const tabs = wrap.querySelector('.slot-tabs');

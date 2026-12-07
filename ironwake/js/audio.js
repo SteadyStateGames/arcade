@@ -67,7 +67,9 @@ const SFX = (() => {
   function save() { try { const s = JSON.parse(localStorage.getItem('ironwake_audio') || '{}'); s.sfx = vol; s.muted = muted; localStorage.setItem('ironwake_audio', JSON.stringify(s)); } catch (e) { /* ignore */ } }
   function setVol(v) { vol = v; if (master) master.gain.value = muted ? 0 : vol; save(); }
   function toggle() { muted = !muted; if (master) master.gain.value = muted ? 0 : vol; save(); MUSIC.refresh(); return muted; }
-  ['pointerdown', 'keydown'].forEach(ev => window.addEventListener(ev, init, { capture: true }));
+  // touchend/pointerup too: some iOS versions only unlock audio on those gestures
+  ['pointerdown', 'pointerup', 'touchend', 'keydown'].forEach(ev => window.addEventListener(ev, init, { capture: true }));
+  document.addEventListener('visibilitychange', () => { if (!ac) return; if (document.hidden) ac.suspend(); else ac.resume(); });
   return { init, play, setVol, toggle, get muted() { return muted; }, get vol() { return vol; } };
 })();
 
@@ -75,7 +77,7 @@ const MUSIC = (() => {
   let VOL = 0.4;
   try { const s = JSON.parse(localStorage.getItem('ironwake_audio') || '{}'); if (s.music != null) VOL = s.music; } catch (e) { /* ignore */ }
   const FADE = 1.4;
-  let mood = null, cur = null, unlocked = false;
+  let mood = null, cur = null, unlocked = false, fading = null, hiddenPause = false;
   const bags = {};
   function tracks(m) { const T = window.MUSIC_TRACKS || {}; return (T[m] && T[m].length) ? T[m] : (T.battle || []); }
   function nextFile(m) {
@@ -97,20 +99,25 @@ const MUSIC = (() => {
   function startTrack() {
     const file = nextFile(mood); if (!file) return;
     const a = new Audio('music/' + file);
-    a.volume = 0;
+    a.volume = 0; a.muted = SFX.muted;   // iOS ignores .volume, so mute must also set .muted
     a.addEventListener('ended', () => { if (cur === a) startTrack(); });
     const old = cur; cur = a;
-    if (old) fadeTo(old, 0, () => old.pause());
-    a.play().then(() => fadeTo(a, target())).catch(() => {});
+    if (old) { fading = old; fadeTo(old, 0, () => old.pause()); }
+    a.play().then(() => fadeTo(a, target())).catch(e => { if (e && e.name === 'NotAllowedError' && cur === a) unlocked = false; });   // retry on the next gesture
   }
   function set(m) { if (m === mood && cur && !cur.paused) return; mood = m; if (unlocked) startTrack(); }
   function unlock() { if (unlocked) return; unlocked = true; if (mood) startTrack(); }
-  function refresh() { if (cur) cur.volume = target(); }
+  function refresh() { if (cur) { cur.volume = target(); cur.muted = SFX.muted; } }
   function setVol(v) {
     VOL = v; refresh();
     try { const s = JSON.parse(localStorage.getItem('ironwake_audio') || '{}'); s.music = v; localStorage.setItem('ironwake_audio', JSON.stringify(s)); } catch (e) { /* ignore */ }
   }
-  ['pointerdown', 'keydown'].forEach(ev => window.addEventListener(ev, unlock, { capture: true }));
+  ['pointerdown', 'pointerup', 'touchend', 'keydown'].forEach(ev => window.addEventListener(ev, unlock, { capture: true }));
+  // no music from a hidden tab
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { if (fading) fading.pause(); if (cur && !cur.paused) { cur.pause(); hiddenPause = true; } }
+    else if (hiddenPause) { hiddenPause = false; if (cur) cur.play().catch(() => {}); }
+  });
   function next() { if (unlocked && mood) startTrack(); }   // a fresh track in the same mood (boss phase 2)
   return { set, next, refresh, setVol, get vol() { return VOL; } };
 })();
