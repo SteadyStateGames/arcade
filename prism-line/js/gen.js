@@ -21,8 +21,10 @@ export class Generator {
   pick() {
     if (this.first.length) { const E = this.first.shift(); this.last = E.family; return E; }
     if (!this.bag.length) {
-      this.bag = Array.from({ length: FAMILIES.length }, (_, i) => i);
+      // Open fields go in twice: wide-open stretches should come round often, not just tight shapes.
+      this.bag = FAMILIES.flatMap((F, i) => F.kind === 'field' ? [i, i] : [i]);
       for (let i = this.bag.length - 1; i > 0; i--) { const j = Math.floor(this.r() * (i + 1)); [this.bag[i], this.bag[j]] = [this.bag[j], this.bag[i]]; }
+      for (let k = this.bag.length - 1; k > 0; k--) if (this.bag[k] === this.bag[k - 1]) [this.bag[k], this.bag[0]] = [this.bag[0], this.bag[k]]; // no repeats back to back
       if (this.bag.at(-1) === this.last) this.bag.unshift(this.bag.pop());
     }
     // Two blue-zone letters in a row feel samey: swap in a letter without zones when possible.

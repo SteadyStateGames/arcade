@@ -39,6 +39,8 @@ export function laserState(h, c) {
   return { lit, charge: !lit && local >= c0 ? (local - c0) / .28 : 0 };
 }
 export const sliderPos = sawPos;
+/** Middle of a doorway's opening. */
+export function doorGap(h, c) { return h.wga + (h.wgb - h.wga) * wave(c, h.p, h.ph); }
 export function pendulumBob(h, c) {
   const th = h.amp * Math.PI / 180 * Math.sin(2 * Math.PI * (c / h.p + h.ph));
   return [h.wat[0] + Math.sin(th) * h.len, h.wat[1] - Math.cos(th) * h.len];
@@ -58,7 +60,11 @@ export function hits(h, x, y0, y1, c, held, r = HIT_R) {
       return h.spans.some(s => x >= s[0] - r && x <= s[1] + r);
     }
     case 'zone': return held && h.covers(x, y1);
-    case 'saw': { const [sx, sy] = sawPos(h, c); return (x - sx) ** 2 + (y1 - sy) ** 2 < (SAW_R - 3 + r) ** 2; }
+    case 'saw': { const [sx, sy] = sawPos(h, c); return (x - sx) ** 2 + (y1 - sy) ** 2 < ((h.r ?? SAW_R) - 3 + r) ** 2; }
+    case 'doorway': {
+      if (Math.abs(y1 - h.wy) > h.thick / 2 + r) return false;
+      return Math.abs(x - doorGap(h, c)) > h.gapW / 2 - r && h.spans.some(s => x >= s[0] - r && x <= s[1] + r);
+    }
     case 'spin': { const e = spinEnds(h, c); return segDist2(x, y1, e[0], e[1], e[2], e[3]) < (7 + r) ** 2; }
     case 'crush': {
       if (Math.abs(y1 - h.wy) > 18 + r) return false;

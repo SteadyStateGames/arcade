@@ -16,8 +16,11 @@ export const gate = (c, y, x0 = -99, x1 = 99) => ({ t: 'gate', c, y, x0, x1 });
 export const rail = (a, b) => ({ t: 'rail', a, b });
 /** Rail inside a blue wash: you must let go and ride it. */
 export const zone = (a, b) => ({ t: 'rail', a, b, zone: true });
-/** Blade sliding between a and b. */
-export const saw = (a, b = a, p = 3.5, ph = 0) => ({ t: 'saw', a, b, p, ph });
+/** Blade sliding between a and b; r is its radius in world units (21 normal, up to ~48 big). */
+export const saw = (a, b = a, p = 3.5, ph = 0, r) => ({ t: 'saw', a, b, p, ph, ...(r ? { r } : {}) });
+/** Wall across the track with an opening `gapW` world units wide whose middle glides between grid
+ *  x a and b. Go through the opening. */
+export const doorway = (y, gapW, a, b, p = 4, ph = 0, thick = 28) => ({ t: 'doorway', y, x0: -99, x1: 99, gapW, ga: a, gb: b, p, ph, thick });
 /** Bar spinning about its middle. */
 export const spin = (at, len, sp = .1, ph = 0) => ({ t: 'spin', at, len, sp, ph });
 /** Wall cannon firing orange or blue shots across the track. */

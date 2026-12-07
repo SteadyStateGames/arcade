@@ -1,12 +1,13 @@
 import { TRACK_W, GRID, GRID_Y, LETTER_X, LINK, WORLD_W, BEAT, SPEED_MAX } from './config.js';
-import { sawPos, pendulumBob, wiperEnds, pistonReach, crushReach } from './hazards.js';
+import { sawPos, pendulumBob, wiperEnds, pistonReach, crushReach, doorGap } from './hazards.js';
 
 export const MAX_TIP = 450;
-const TIPPED = { saw: w => sawPos(w, 0), slider: w => sawPos(w, 0), pendulum: 1, wiper: 1, piston: 1, crush: 1 };
+const PLAZA_IN = 80, PLAZA_X = 66; // plaza rows start this far past an exit / before an entry, and this far in from the screen edge
+const TIPPED = { saw: 1, slider: 1, pendulum: 1, wiper: 1, piston: 1, crush: 1, doorway: 1 };
 /** Fastest speed of a hazard's dangerous part, in world units per beat, for a period of p beats. */
 function tipPerBeat(w) {
   const pos = { saw: k => sawPos(w, k), slider: k => sawPos(w, k), pendulum: k => pendulumBob(w, k), wiper: k => wiperEnds(w, k).slice(2),
-    piston: k => [pistonReach(w, k), 0], crush: k => [crushReach(w, w.spans[0] ?? [0, 0], k), 0] }[w.t];
+    piston: k => [pistonReach(w, k), 0], crush: k => [crushReach(w, w.spans[0] ?? [0, 0], k), 0], doorway: k => [doorGap(w, k), 0] }[w.t];
   let best = 0; const d = .002;
   for (let k = 0; k < 1; k += d) { const a = pos(k), b = pos(k + d); best = Math.max(best, Math.hypot(b[0] - a[0], b[1] - a[1]) / d); }
   return best;
@@ -71,12 +72,12 @@ export function makeCourse() {
     const P = ([x, yy]) => [gx(x), base + yy * GRID_Y];
     const entry = P(L.entry), exit = P(L.exit);
     if (prev) {
-      const pts = [], a = prev.exit;
-      for (let k = 0; k <= 16; k++) {
-        const t = k / 16, u = 1 - t, c1 = [a[0], a[1] + LINK * .55], c2 = [entry[0], entry[1] - LINK * .55];
-        pts.push([u * u * u * a[0] + 3 * u * u * t * c1[0] + 3 * u * t * t * c2[0] + t * t * t * entry[0], u * u * u * a[1] + 3 * u * u * t * c1[1] + 3 * u * t * t * c2[1] + t * t * t * entry[1]]);
-      }
-      addStroke({ pts, letter: i, link: true });
+      // Between encounters: an open plaza almost the width of the screen, room to move anywhere.
+      const a = prev.exit, y0 = a[1] + PLAZA_IN, y1 = entry[1] - PLAZA_IN;
+      addStroke({ pts: [a, [a[0], y0]], letter: i, link: true });
+      for (let y = y0; y <= y1 + .1; y += (y1 - y0) / 3) addStroke({ pts: [[PLAZA_X, y], [WORLD_W - PLAZA_X, y]], letter: i, link: true });
+      for (const x of [PLAZA_X, WORLD_W - PLAZA_X]) addStroke({ pts: [[x, y0], [x, y1]], letter: i, link: true }); // smooth sides
+      addStroke({ pts: [[entry[0], y1], entry], letter: i, link: true });
     } else addStroke({ pts: [[entry[0], -600], entry], letter: i, link: true });
     for (const s of L.strokes) addStroke({ pts: s.map(P), letter: i });
     const top = Math.max(exit[1], ...L.strokes.flat().map(p => P(p)[1]));
@@ -101,12 +102,13 @@ export function makeCourse() {
       if (h.at) { w.wat = P(h.at); w.wlen = h.len * GRID; }
       if (h.t === 'dart') { [w.wx, w.wy] = P([h.x, h.y]); }
       if (h.t === 'laser') w.wgap = h.gapX === null ? null : gx(h.gapX);
+      if (h.t === 'doorway') { w.wga = gx(h.ga); w.wgb = gx(h.gb); }
       if (h.t === 'block') { [w.wx, w.wy] = P([h.x, h.y]); }
       // Phases are authored relative to your arrival; convert to an absolute clock offset.
       const yy = w.wy ?? (w.wa ? (w.wa[1] + w.wb[1]) / 2 : h.t === 'pendulum' ? w.wat[1] - h.len : w.wat?.[1]);
       if (h.p) w.ph = h.ph - yy / BEAT / h.p;
       if (h.t === 'spin') w.ph = h.ph - yy / BEAT * h.sp;
-      if (h.t === 'gate' || h.t === 'crush' || h.t === 'laser') w.spans = spans(w.wy, w.wx0, w.wx1);
+      if (h.t === 'gate' || h.t === 'crush' || h.t === 'laser' || h.t === 'doorway') w.spans = spans(w.wy, w.wx0, w.wx1);
       if (h.t === 'cannon' || h.t === 'piston') {
         // A cannon covers one span, the widest in its range.
         const s = spans(w.wy, w.wx0, w.wx1).sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]))[0] ?? [0, 0];

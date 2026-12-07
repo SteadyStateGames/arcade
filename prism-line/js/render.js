@@ -3,7 +3,7 @@
 // two spot inks, fluorescent pink is danger, yellow is coins. Flat fills, one outline weight,
 // no glows or gradients. Motion only where it means something.
 import { INK, TRACK_W, DOT_R, SAW_R, BEAT, WORLD_W } from './config.js';
-import { sawPos, spinEnds, crushReach, shots, cannonTiming, pistonReach, laserState, sliderPos, pendulumBob, wiperEnds, PEND_R } from './hazards.js';
+import { sawPos, spinEnds, crushReach, shots, cannonTiming, pistonReach, laserState, sliderPos, pendulumBob, wiperEnds, PEND_R, doorGap } from './hazards.js';
 import { railX } from './course.js';
 
 // Wall plates: the ink the walls are printed in moves through a dark spectrum as a run goes on
@@ -97,6 +97,7 @@ export function drawWorld(ctx, v, run, fx, t, opts = {}) {
     else if (h.t === 'pendulum') drawPendulum(ctx, h, X, Y, s, c);
     else if (h.t === 'wiper') drawWiper(ctx, h, X, Y, s, c);
     else if (h.t === 'dart') drawDart(ctx, h, X, Y, s, run, t);
+    else if (h.t === 'doorway') drawDoorway(ctx, h, X, Y, s, c, pat, plate);
   }
 
   // Coins: stamped with a star, spinning on their axis. Pairs are tied by a thread.
@@ -135,7 +136,7 @@ function drawSaw(ctx, h, X, Y, s, c, t) {
     ctx.strokeStyle = INK.paperShade; ctx.lineWidth = 10 * s; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(X(h.wa[0]), Y(h.wa[1])); ctx.lineTo(X(h.wb[0]), Y(h.wb[1])); ctx.stroke();
   }
-  const [x, y] = sawPos(h, c), cx = X(x), cy = Y(y), R = SAW_R * s, r = R * .74, spin = t * 11, n = 9;
+  const [x, y] = sawPos(h, c), cx = X(x), cy = Y(y), R = (h.r ?? SAW_R) * s, r = R * .74, spin = t * (h.r > 30 ? 6 : 11), n = h.r > 30 ? 15 : 9;
   ctx.beginPath();
   for (let i = 0; i < n; i++) {
     const a0 = spin + i * Math.PI * 2 / n, a2 = a0 + Math.PI * 2 / n;
@@ -208,6 +209,17 @@ function drawBlock(ctx, h, X, Y, s, pat, slider, plate) {
   ctx.fillStyle = plate.bleed; ctx.beginPath(); ctx.roundRect(x - 3.5 * s, y - 3.5 * s, w + 7 * s, hh + 7 * s, 9 * s); ctx.fill();
   ctx.fillStyle = pat; ctx.beginPath(); ctx.roundRect(x, y, w, hh, 6 * s); ctx.fill();
   if (slider) { ctx.fillStyle = INK.pink; ctx.fillRect(x + 6 * s, y + hh / 2 - 2 * s, w - 12 * s, 4 * s); }
+}
+
+/** Doorway: halftone wall plates either side of an opening, with pink edges at the opening. */
+function drawDoorway(ctx, h, X, Y, s, c, pat, plate) {
+  const g = doorGap(h, c), y = Y(h.wy + h.thick / 2), th = h.thick * s;
+  for (const [a, b] of h.spans) for (const [x0, x1] of [[a - 20, g - h.gapW / 2], [g + h.gapW / 2, b + 20]]) {
+    if (x1 <= x0) continue;
+    ctx.fillStyle = plate.bleed; ctx.fillRect(X(x0), y - 3.5 * s, (x1 - x0) * s, th + 7 * s);
+    ctx.fillStyle = pat; ctx.fillRect(X(x0), y, (x1 - x0) * s, th);
+  }
+  ctx.fillStyle = INK.pink; for (const x of [g - h.gapW / 2, g + h.gapW / 2]) ctx.fillRect(X(x) - 3 * s, y - 3.5 * s, 6 * s, th + 7 * s);
 }
 
 function drawPiston(ctx, h, X, Y, s, c) {
