@@ -1,22 +1,22 @@
-import { buildCourse } from './course.js';
+import { Generator } from './gen.js';
 import { Run } from './sim.js';
-import { LETTERS } from './letters.js';
-import { INK, WORLD_W, DOT_R } from './config.js';
+import { botStep } from './bot.js';
+import { INK, WORLD_W } from './config.js';
 import { makeView, drawWorld, drawSplat, drawCoin } from './render.js';
-import { UI, CHECKPOINTS, drawHUD, drawHints, drawTitle, drawResult, drawPause } from './ui.js';
+import { UI, drawHUD, drawHints, drawTitle, drawResult, drawPause } from './ui.js';
 import { Audio } from './audio.js';
 import { cannonTiming } from './hazards.js';
 
 const canvas = document.getElementById('game'), ctx = canvas.getContext('2d');
 const audio = new Audio(), ui = new UI();
-const KEY = 'prism-line-v2';
-const save = Object.assign({ bestLetter: 0, bestLap: 1, coins: 0, runs: 0, sound: true, music: true }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } })());
+const KEY = 'prism-line.print';
+// best: most letters cleared in one run; seen: every letter you have ever cleared.
+const save = Object.assign({ best: 0, seen: '', coins: 0, runs: 0, sound: true, music: true }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } })());
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { } };
 audio.sound = save.sound; audio.music = save.music;
 
-const courses = new Map(), courseFrom = i => { if (!courses.has(i)) courses.set(i, buildCourse(i)); return courses.get(i); };
-let v, state = 'title', run = null, sel = 0, lap = 1, stateTime = 0, result = null, fx = freshFx();
-let autoplay = null, pointer = null, grabX = 0, grabFinger = 0, fingerX = 0, grabOy = 0, grabFingerY = 0, fingerY = 0, keys = new Set(), shake = 0;
+let v, state = 'title', run = null, gen = null, stateTime = 0, result = null, fx = freshFx();
+let autoplay = false, botBudget = 0, pointer = null, grabX = 0, grabFinger = 0, fingerX = 0, grabOy = 0, grabFingerY = 0, fingerY = 0, keys = new Set(), shake = 0;
 function freshFx() { return { trail: [], trailT: 0, flies: [], coinBump: 0, shownCoins: 0, letterSlide: 0, splat: null, squash: 0, lastX: null, cannons: new Map() }; }
 
 function resize() {
@@ -28,16 +28,16 @@ function resize() {
 }
 window.addEventListener('resize', resize); resize();
 
-function start(from, newLap = 1) {
-  lap = newLap; run = new Run(courseFrom(from), lap); run.coins = 0; fx = freshFx();
+/** A new run: a fresh shuffle of letters with freshly rolled hazards. */
+function start(seed, keepRows = false) {
+  gen = new Generator(seed, { keepRows }); for (let i = 0; i < 3; i++) gen.next();
+  run = new Run(gen.course); fx = freshFx(); autoplay = false;
   state = 'ready'; stateTime = 0; result = null; audio.restartMusic();
 }
-const checkpointFor = i => [...CHECKPOINTS].reverse().find(c => c <= i) ?? 0;
 const actions = {
-  select: i => { sel = i; audio.play('tap'); },
-  play: () => { audio.unlock(); audio.play('tap'); start(sel); },
-  again: () => { audio.play('tap'); if (result?.complete) start(0, result.lap + 1); else start(result?.from ?? 0, lap); },
-  menu: () => { audio.play('tap'); state = 'title'; sel = checkpointFor(Math.min(save.bestLetter, sel || 0)); run = null; },
+  play: () => { audio.unlock(); audio.play('tap'); start(); },
+  again: () => { audio.play('tap'); start(); },
+  menu: () => { audio.play('tap'); state = 'title'; run = null; },
   resume: () => { audio.play('tap'); state = run.started ? 'play' : 'ready'; },
   sound: () => { save.sound = audio.sound = !save.sound; persist(); audio.play('tap'); },
   music: () => { save.music = audio.music = !save.music; persist(); },
@@ -92,25 +92,22 @@ function handleEvents() {
     if (e === 'hold' || e === 'release') audio.play(e);
     else if (e === 'letter') {
       audio.play('letter', run.letter); fx.letterSlide = 1;
-      if (lap === save.bestLap ? run.letter > save.bestLetter : lap > save.bestLap) { save.bestLetter = Math.min(run.letter, LETTERS.length - 1); save.bestLap = lap; persist(); }
+      const ch = run.course.letters[run.letter - 1].ch; if (!save.seen.includes(ch)) { save.seen += ch; persist(); }
     } else if (e === 'death') {
       audio.play('death'); navigator.vibrate?.(60); shake = 1;
       fx.splat = { x: run.x, y: run.y, c: run.held ? INK.orange : INK.blue, age: 0, lobes: Array.from({ length: 9 }, () => Math.random()), drops: Array.from({ length: 7 }, (_, i) => { const a = i * .9 + Math.random() * .5, d = 34 + Math.random() * 26; return { x: Math.cos(a) * d, y: Math.sin(a) * d, r: 2 + Math.random() * 4 }; }) };
       state = 'dying'; stateTime = 0;
-    } else if (e === 'alphabet') { audio.play('alphabet'); }
-    else if (e.coin !== undefined) {
-      audio.play('coin'); const c = run.course.coins[e.coin];
+    } else if (e.coin) {
+      audio.play('coin'); const c = e.coin;
       fx.flies.push({ x: v.ox + c.x * v.s, y: v.py - (c.y - run.scroll) * v.s, t: 0 });
     } else if (e.gate) audio.play('gate', e.gate);
   }
 }
 
-function finish(complete) {
-  save.coins += run.coins; persist();
-  const from = complete ? 0 : checkpointFor(run.letter);
-  const bestLabel = (save.bestLap > 1 ? `LAP ${save.bestLap} · ` : '') + LETTERS[save.bestLetter].ch;
-  result = { letter: Math.min(run.letter, LETTERS.length - 1), coins: run.coins, from, complete, lap, bestLabel, newBest: false };
-  if (complete && lap >= save.bestLap) { save.bestLap = lap + 1; save.bestLetter = 0; persist(); }
+function finish() {
+  const newBest = run.letter > save.best;
+  save.coins += run.coins; if (newBest) save.best = run.letter; persist();
+  result = { score: run.letter, coins: run.coins, best: save.best, newBest };
   state = 'result'; stateTime = 0;
 }
 
@@ -123,19 +120,16 @@ function update(dt) {
       const cx = Math.max(0, Math.min(WORLD_W, inp.x)); if (inp.x !== cx) grabFinger += (inp.x - cx) * v.s;
       const lim = limits(), cy = Math.max(lim[0], Math.min(lim[1], inp.oy)); if (inp.oy !== cy) { grabFingerY -= (inp.oy - cy) * v.s; inp.oy = cy; }
     }
-    if (autoplay) { // developer playthrough: follow a solver route in its own 4-unit steps
-      let budget = run.speed * dt;
-      while (budget > 0 && !run.dead && !run.done) {
-        const st = autoplay.find(r => r.y > run.y + .01); if (!st) break;
-        const d = Math.min(st.y - run.y, budget); run.step(d / run.speed, st.held, st.held ? run.x + (st.x - run.x) * Math.min(1, d / Math.max(1e-6, st.y - run.y)) : run.x); budget -= d;
-      }
-      handleEvents(); if (run.done && state === 'play') { state = 'complete'; stateTime = 0; }
-      return finishFx(dt);
+    // Keep three letters rolled ahead of you (about 10 ms each, at most one per frame).
+    if (gen.course.letters.length < run.letter + 3) gen.next();
+    if (autoplay) { // developer playthrough: the proof bot plays, in its own 4-unit steps
+      botBudget += run.speed * dt;
+      while (botBudget >= 4 && !run.dead) { while (gen.course.letters.length < run.letter + 3) gen.next(); if (!botStep(run)) break; botBudget -= 4; }
+      handleEvents(); return finishFx(dt);
     }
     const fixed = 1 / 240; let left = dt;
-    while (left > 1e-6 && state === 'play') { const d = Math.min(fixed, left); run.step(d, inp.held, Math.max(0, Math.min(WORLD_W, inp.x)), inp.oy); left -= d; if (run.dead || run.done) break; }
+    while (left > 1e-6 && state === 'play') { const d = Math.min(fixed, left); run.step(d, inp.held, Math.max(0, Math.min(WORLD_W, inp.x)), inp.oy); left -= d; if (run.dead) break; }
     handleEvents();
-    if (run.done && state === 'play') { state = 'complete'; stateTime = 0; }
     // Cannon shots make a sound when they fire on screen.
     for (const h of run.course.hazards) if (h.t === 'cannon' && Math.abs(h.wy - run.scroll) < 700) {
       const since = cannonTiming(h, run.clock).since, prev = fx.cannons.get(h); fx.cannons.set(h, since);
@@ -145,8 +139,7 @@ function update(dt) {
   finishFx(dt);
 }
 function finishFx(dt) {
-  if (state === 'dying') { fx.splat.age += dt; if (stateTime > .95) finish(false); }
-  if (state === 'complete') { run.scroll += run.speed * dt; if (stateTime > 1.4) finish(true); }
+  if (state === 'dying') { fx.splat.age += dt; if (stateTime > .95) finish(); }
   // Effects.
   if (run && (state === 'play' || state === 'ready')) {
     fx.trailT += dt; if (fx.trailT > .028) { fx.trailT = 0; fx.trail.unshift({ x: run.x, y: run.y, c: run.held ? INK.orange : INK.blue }); fx.trail.length = Math.min(fx.trail.length, 9); }
@@ -159,14 +152,14 @@ function finishFx(dt) {
   for (const f of fx.flies) if (f.t >= 1 && !f.done) { f.done = true; fx.shownCoins++; fx.coinBump = 1; }
   fx.flies = fx.flies.filter(f => f.t < 1);
   shake = Math.max(0, shake - dt * 3);
-  const progress = run ? Math.min(1, (run.letter + (lap - 1) * 26) / 26) : 0;
+  const progress = run ? Math.min(1, run.letter / 26) : 0;
   audio.setMusic(state === 'play' || state === 'dying', progress, state === 'dying' || state === 'result');
 }
 
 function render(t) {
   ui.begin();
   ctx.save();
-  if (state === 'title') { drawTitle(ctx, v, ui, save, sel, actions, t); ctx.restore(); return; }
+  if (state === 'title') { drawTitle(ctx, v, ui, save, actions, t); ctx.restore(); return; }
   if (shake) ctx.translate((Math.random() - .5) * 14 * shake * v.s, (Math.random() - .5) * 14 * shake * v.s);
   drawWorld(ctx, v, run, fx, t);
   drawSplat(ctx, v, run, fx);
@@ -177,7 +170,7 @@ function render(t) {
     const x = f.x + (tx - f.x) * k, y = f.y + (ty - f.y) * k - Math.sin(f.t * Math.PI) * 60 * v.s;
     drawCoin(ctx, x, y, (11 - 3 * k) * v.s, t * 14, '');
   }
-  if (state !== 'result' && state !== 'complete') drawHUD(ctx, v, run, fx, ui, actions.pause);
+  if (state !== 'result') drawHUD(ctx, v, run, fx, ui, actions.pause);
   if (state === 'ready') drawHints(ctx, v, run);
   if (state === 'paused') drawPause(ctx, v, ui, save, actions);
   if (state === 'result') drawResult(ctx, v, ui, result, actions, Math.min(1, stateTime / .35));
@@ -190,9 +183,6 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 document.fonts.load('20px "Archivo Black"').finally(() => requestAnimationFrame(t => { last = t; frame(t); }));
-// Developer hook for screenshots: freeze a frame partway through a letter.
-window.__prism = { get run() { return run; }, get state() { return state; }, start, actions,
-  peek(i, frac, held = true) { start(i); const L = run.course.letters[0]; run.scroll = L.start + (L.top - L.start) * frac; const sp = run.course.spans(run.y); run.x = sp.length ? (sp[0][0] + sp[0][1]) / 2 : 200; run.held = held; state = 'peek'; },
-  shot(i, frac) { this.peek(i, frac); state = 'play'; run.started = true; },
-  autoplay(route, from = 0) { start(from); autoplay = route; state = 'play'; run.started = true; } };
-void DOT_R;
+// Developer hook: the proof bot plays a seeded run, for playthrough captures.
+window.__prism = { get run() { return run; }, get state() { return state; }, get gen() { return gen; }, start, actions,
+  autoplay(seed = 1) { start(seed, true); autoplay = true; botBudget = 0; state = 'play'; run.started = true; } };

@@ -71,10 +71,10 @@ export function drawWorld(ctx, v, run, fx, t, opts = {}) {
 
   // Coins: stamped with their letter, spinning on their axis.
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  course.coins.forEach((coin, k) => {
-    if (run.collected.has(k) || coin.y < lo || coin.y > hi) return;
-    drawCoin(ctx, X(coin.x), Y(coin.y), 11 * s, t * 2.6 + coin.y * .013, course.letters[coin.letter - course.from]?.ch ?? '');
-  });
+  for (const coin of course.coins) {
+    if (run.collected.has(coin) || coin.y < lo || coin.y > hi) continue;
+    drawCoin(ctx, X(coin.x), Y(coin.y), 11 * s, t * 2.6 + coin.y * .013, coin.ch);
+  }
 
   if (!opts.noPlayer) drawPlayer(ctx, run, fx, X, Y, s, t);
 }
