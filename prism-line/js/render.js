@@ -3,16 +3,39 @@
 // two spot inks, fluorescent pink is danger, yellow is coins. Flat fills, one outline weight,
 // no glows or gradients. Motion only where it means something.
 import { INK, TRACK_W, DOT_R, SAW_R, BEAT, WORLD_W } from './config.js';
-import { sawPos, spinEnds, crushReach, shots, cannonTiming } from './hazards.js';
+import { sawPos, spinEnds, crushReach, shots, cannonTiming, pistonReach, laserState, sliderPos, pendulumBob, wiperEnds, PEND_R } from './hazards.js';
 import { railX } from './course.js';
 
-let halftone = null;
-function screen(ctx, s, dpr) {
-  if (halftone && halftone.s === s && halftone.dpr === dpr) return halftone.p;
-  const step = 5.5 * s, px = Math.round(step * dpr), c = document.createElement('canvas'); c.width = c.height = px;
-  const g = c.getContext('2d'); g.fillStyle = INK.wall; g.fillRect(0, 0, px, px);
-  g.fillStyle = INK.wallDot; g.beginPath(); g.arc(px / 2, px / 2, px * .22, 0, 7); g.fill();
-  halftone = { s, dpr, p: ctx.createPattern(c, 'repeat'), step: px / dpr }; return halftone.p;
+// Wall plates: the ink the walls are printed in moves through a dark spectrum as a run goes on
+// (a new plate every PLATE_EVERY encounters), like light through a prism.
+export const PLATE_EVERY = 10;
+export const PLATES = [
+  { wall: '#202a45', dot: '#2b375a', bleed: '#34416a' }, // indigo
+  { wall: '#143a3e', dot: '#1d4a4f', bleed: '#2a5b60' }, // teal
+  { wall: '#1f3824', dot: '#294630', bleed: '#36573e' }, // green
+  { wall: '#3a3418', dot: '#4a4222', bleed: '#5b522d' }, // olive
+  { wall: '#46261a', dot: '#573224', bleed: '#6a3f2f' }, // rust
+  { wall: '#431d29', dot: '#542735', bleed: '#683443' }, // oxblood
+  { wall: '#33204a', dot: '#412b5c', bleed: '#51386e' }, // violet
+];
+const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+const mixHex = (a, b, k) => '#' + hex(a).map((v, i) => Math.round(v + (hex(b)[i] - v) * k).toString(16).padStart(2, '0')).join('');
+/** The plate for a run that has cleared `cleared` encounters, blending over `blend` (0..1). */
+export function plateFor(cleared, blend = 1) {
+  const i = Math.floor(cleared / PLATE_EVERY), a = PLATES[Math.max(0, i - 1) % PLATES.length], b = PLATES[i % PLATES.length];
+  if (i === 0 || blend >= 1) return b;
+  return { wall: mixHex(a.wall, b.wall, blend), dot: mixHex(a.dot, b.dot, blend), bleed: mixHex(a.bleed, b.bleed, blend) };
+}
+
+const halftones = new Map();
+function screen(ctx, s, dpr, plate) {
+  const key = `${s}|${dpr}|${plate.wall}|${plate.dot}`;
+  if (halftones.has(key)) return halftones.get(key);
+  if (halftones.size > 24) halftones.clear();
+  const step = 5.5 * s, px = Math.max(2, Math.round(step * dpr)), c = document.createElement('canvas'); c.width = c.height = px;
+  const g = c.getContext('2d'); g.fillStyle = plate.wall; g.fillRect(0, 0, px, px);
+  g.fillStyle = plate.dot; g.beginPath(); g.arc(px / 2, px / 2, px * .22, 0, 7); g.fill();
+  const out = { p: ctx.createPattern(c, 'repeat'), step: px / dpr }; halftones.set(key, out); return out;
 }
 
 export function makeView(w, h, dpr, safeTop, safeBottom) {
@@ -23,19 +46,19 @@ export function makeView(w, h, dpr, safeTop, safeBottom) {
 export function drawWorld(ctx, v, run, fx, t, opts = {}) {
   const { s, ox, py } = v, cam = run.scroll + (fx.camKick || 0);
   const X = x => ox + x * s, Y = y => py - (y - cam) * s;
-  const lo = cam - (v.h - py) / s - 60, hi = cam + py / s + 60;
+  const top = v.y0 ?? 0, lo = cam - (top + v.h - py) / s - 60, hi = cam + (py - top) / s + 60;
   const course = run.course, c = run.clock;
 
   // Ink plate with a halftone screen that scrolls with the world.
-  const pat = screen(ctx, s, v.dpr); ctx.save(); ctx.fillStyle = pat;
-  pat.setTransform?.(new DOMMatrix().translate(0, (cam * s) % halftone.step).scale(1 / v.dpr));
-  ctx.fillRect(0, 0, v.w, v.h); ctx.restore();
+  const plate = fx.plate ?? PLATES[0], ht = screen(ctx, s, v.dpr, plate), pat = ht.p; ctx.save(); ctx.fillStyle = pat;
+  pat.setTransform?.(new DOMMatrix().translate(v.x0 ?? 0, (cam * s) % ht.step).scale(1 / v.dpr));
+  ctx.fillRect(v.x0 ?? 0, v.y0 ?? 0, v.w, v.h); ctx.restore();
 
   // Track: a slightly lighter bleed, then paper.
   const visible = course.strokes.filter(st => { let a = 1e9, b = -1e9; for (const p of st.pts) { a = Math.min(a, p[1]); b = Math.max(b, p[1]); } return b > lo - TRACK_W && a < hi + TRACK_W; });
   const trace = st => { ctx.beginPath(); st.pts.forEach((p, i) => i ? ctx.lineTo(X(p[0]), Y(p[1])) : ctx.moveTo(X(p[0]), Y(p[1]))); };
   ctx.lineCap = ctx.lineJoin = 'round';
-  ctx.strokeStyle = '#34416a'; ctx.lineWidth = (TRACK_W + 7) * s; for (const st of visible) { trace(st); ctx.stroke(); }
+  ctx.strokeStyle = plate.bleed; ctx.lineWidth = (TRACK_W + 7) * s; for (const st of visible) { trace(st); ctx.stroke(); }
   ctx.strokeStyle = INK.paper; ctx.lineWidth = TRACK_W * s; for (const st of visible) { trace(st); ctx.stroke(); }
 
   // Blue zones: a blue wash over the part of a rail you must ride with your finger off.
@@ -67,15 +90,26 @@ export function drawWorld(ctx, v, run, fx, t, opts = {}) {
     else if (h.t === 'spin') drawSpin(ctx, h, X, Y, s, c);
     else if (h.t === 'crush') drawCrush(ctx, h, X, Y, s, c);
     else if (h.t === 'cannon') drawCannon(ctx, h, X, Y, s, c);
-    else if (h.t === 'block') drawBlock(ctx, h, X, Y, s, pat);
+    else if (h.t === 'block') drawBlock(ctx, h, X, Y, s, pat, null, plate);
+    else if (h.t === 'piston') drawPiston(ctx, h, X, Y, s, c);
+    else if (h.t === 'laser') drawLaser(ctx, h, X, Y, s, c);
+    else if (h.t === 'slider') { const [x, y] = sliderPos(h, c); drawBlock(ctx, { wx: x, wy: y, w: h.w, h: h.h }, X, Y, s, pat, h, plate); }
+    else if (h.t === 'pendulum') drawPendulum(ctx, h, X, Y, s, c);
+    else if (h.t === 'wiper') drawWiper(ctx, h, X, Y, s, c);
+    else if (h.t === 'dart') drawDart(ctx, h, X, Y, s, run, t);
   }
 
-  // Coins: stamped with their letter, spinning on their axis.
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  // Coins: stamped with a star, spinning on their axis. Pairs are tied by a thread.
+  for (const coin of course.coins) {
+    if (!coin.mate || coin.x > coin.mate.x || coin.y < lo || coin.y > hi) continue;
+    const done = run.collected.has(coin) || run.collected.has(coin.mate);
+    ctx.strokeStyle = INK.yellowDeep; ctx.lineWidth = 2.5 * s; ctx.setLineDash([3 * s, 6 * s]); ctx.globalAlpha = done ? .35 : 1;
+    ctx.beginPath(); ctx.moveTo(X(coin.x), Y(coin.y)); ctx.lineTo(X(coin.mate.x), Y(coin.y)); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+  }
   for (const coin of course.coins) {
     if (run.collected.has(coin) || coin.y < lo || coin.y > hi) continue;
-    if (coin.big) drawCoin(ctx, X(coin.x), Y(coin.y), 21 * s, t * 1.8, '10');
-    else drawCoin(ctx, X(coin.x), Y(coin.y), 11 * s, t * 2.6 + coin.y * .013, coin.ch);
+    if (coin.big) drawCoin(ctx, X(coin.x), Y(coin.y), 21 * s, t * 1.8, true);
+    else drawCoin(ctx, X(coin.x), Y(coin.y), 11 * s, t * 2.6 + coin.y * .013, true);
   }
 
   if (!opts.noPlayer) drawPlayer(ctx, run, fx, X, Y, s, t);
@@ -165,20 +199,88 @@ function drawCannon(ctx, h, X, Y, s, c) {
 }
 
 /** A solid block: a piece of the wall plate standing in the track, with the same bleed edge. */
-function drawBlock(ctx, h, X, Y, s, pat) {
+function drawBlock(ctx, h, X, Y, s, pat, slider, plate) {
   const x = X(h.wx - h.w / 2), y = Y(h.wy + h.h / 2), w = h.w * s, hh = h.h * s;
-  ctx.fillStyle = '#34416a'; ctx.beginPath(); ctx.roundRect(x - 3.5 * s, y - 3.5 * s, w + 7 * s, hh + 7 * s, 9 * s); ctx.fill();
+  if (slider) { // the groove it slides in
+    ctx.strokeStyle = INK.paperShade; ctx.lineWidth = 10 * s; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(X(slider.wa[0]), Y(slider.wa[1])); ctx.lineTo(X(slider.wb[0]), Y(slider.wb[1])); ctx.stroke();
+  }
+  ctx.fillStyle = plate.bleed; ctx.beginPath(); ctx.roundRect(x - 3.5 * s, y - 3.5 * s, w + 7 * s, hh + 7 * s, 9 * s); ctx.fill();
   ctx.fillStyle = pat; ctx.beginPath(); ctx.roundRect(x, y, w, hh, 6 * s); ctx.fill();
+  if (slider) { ctx.fillStyle = INK.pink; ctx.fillRect(x + 6 * s, y + hh / 2 - 2 * s, w - 12 * s, 4 * s); }
 }
 
-export function drawCoin(ctx, x, y, r, phase, ch) {
+function drawPiston(ctx, h, X, Y, s, c) {
+  const y = Y(h.wy), half = 18 * s, reach = pistonReach(h, c), d = h.side === 'L' ? 1 : -1;
+  const wall = h.side === 'L' ? h.span[0] - 16 : h.span[1] + 16, tip = h.side === 'L' ? h.span[0] + reach : h.span[1] - reach;
+  // Rod, then the ram head with a pink face.
+  ctx.fillStyle = INK.ink; ctx.fillRect(X(Math.min(wall, tip)), y - 6 * s, Math.abs(X(tip) - X(wall)), 12 * s);
+  const hx = X(tip) - (d > 0 ? 16 * s : 0); ctx.fillRect(hx, y - half, 16 * s, half * 2);
+  ctx.fillStyle = INK.pink; ctx.fillRect(d > 0 ? X(tip) - 4 * s : X(tip), y - half, 4 * s, half * 2);
+}
+
+function drawLaser(ctx, h, X, Y, s, c) {
+  const { lit, charge } = laserState(h, c), y = Y(h.wy);
+  for (const [a, b] of h.spans) {
+    const segs = h.wgap === null || h.wgap < a || h.wgap > b ? [[a, b]] : [[a, h.wgap - h.gapW / 2], [h.wgap + h.gapW / 2, b]];
+    // Emitters at both ends of each span, and at the opening.
+    ctx.fillStyle = INK.ink; for (const x of [a, b]) ctx.fillRect(X(x) - 5 * s, y - 12 * s, 10 * s, 24 * s);
+    for (const [x0, x1] of segs) {
+      if (x1 <= x0) continue;
+      ctx.lineCap = 'butt';
+      if (lit) { ctx.strokeStyle = INK.pink; ctx.lineWidth = 10 * s; ctx.setLineDash([]); }
+      else { ctx.strokeStyle = INK.pink; ctx.lineWidth = 2 * s; ctx.setLineDash([2 * s, 7 * s]); ctx.globalAlpha = .35 + .65 * charge; }
+      ctx.beginPath(); ctx.moveTo(X(x0), y); ctx.lineTo(X(x1), y); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+      if (lit) { ctx.strokeStyle = INK.paper; ctx.lineWidth = 2.5 * s; ctx.beginPath(); ctx.moveTo(X(x0), y); ctx.lineTo(X(x1), y); ctx.stroke(); }
+    }
+    if (h.wgap !== null && h.wgap > a && h.wgap < b) { // brackets marking the opening
+      ctx.fillStyle = INK.ink; for (const x of [h.wgap - h.gapW / 2, h.wgap + h.gapW / 2]) ctx.fillRect(X(x) - 3 * s, y - 9 * s, 6 * s, 18 * s);
+    }
+  }
+}
+
+function drawPendulum(ctx, h, X, Y, s, c) {
+  const [bx, by] = pendulumBob(h, c), px = X(h.wat[0]), py = Y(h.wat[1]);
+  ctx.strokeStyle = INK.ink; ctx.lineWidth = 4 * s; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(X(bx), Y(by)); ctx.stroke();
+  ctx.fillStyle = INK.ink; ctx.beginPath(); ctx.arc(px, py, 8 * s, 0, 7); ctx.fill();
+  ctx.fillStyle = INK.pink; ctx.beginPath(); ctx.arc(X(bx), Y(by), PEND_R * s, 0, 7); ctx.fill();
+  ctx.strokeStyle = INK.ink; ctx.lineWidth = 3 * s; ctx.stroke();
+  ctx.fillStyle = INK.ink; ctx.beginPath(); ctx.arc(X(bx), Y(by), PEND_R * .38 * s, 0, 7); ctx.fill();
+}
+
+function drawWiper(ctx, h, X, Y, s, c) {
+  const e = wiperEnds(h, c);
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = INK.ink; ctx.lineWidth = 15 * s; ctx.beginPath(); ctx.moveTo(X(e[0]), Y(e[1])); ctx.lineTo(X(e[2]), Y(e[3])); ctx.stroke();
+  ctx.strokeStyle = INK.pink; ctx.lineWidth = 10 * s; ctx.stroke();
+  ctx.fillStyle = INK.ink; ctx.beginPath(); ctx.arc(X(e[0]), Y(e[1]), 11 * s, 0, 7); ctx.fill();
+}
+
+/** Dart: a dart in its housing; while aiming, a dashed line shows where it will fly. */
+function drawDart(ctx, h, X, Y, s, run, t) {
+  const d = run.darts?.get(h), hx = X(d && d.phase !== 'idle' ? d.col : h.wx), hy = Y(h.wy);
+  if (d && (d.phase === 'aim' || d.phase === 'lock')) {
+    ctx.strokeStyle = INK.pink; ctx.lineWidth = (d.phase === 'lock' ? 3 : 2) * s; ctx.setLineDash(d.phase === 'lock' ? [] : [4 * s, 8 * s]);
+    ctx.globalAlpha = d.phase === 'lock' ? .9 : .6; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx, Y(run.y - 260)); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+  }
+  const dy = d && d.phase === 'fly' ? Y(d.y) : hy;
+  if (!d || d.phase !== 'done') {
+    ctx.fillStyle = INK.ink; ctx.beginPath(); ctx.moveTo(hx, dy + 18 * s); ctx.lineTo(hx - 9 * s, dy - 6 * s); ctx.lineTo(hx + 9 * s, dy - 6 * s); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = INK.pink; ctx.beginPath(); ctx.moveTo(hx, dy + 12 * s); ctx.lineTo(hx - 5 * s, dy - 3 * s); ctx.lineTo(hx + 5 * s, dy - 3 * s); ctx.closePath(); ctx.fill();
+    if (d?.phase === 'fly') { ctx.fillStyle = INK.pink; ctx.globalAlpha = .4; ctx.fillRect(hx - 2 * s, dy - 46 * s, 4 * s, 40 * s); ctx.globalAlpha = 1; }
+  }
+  void t;
+}
+
+export function drawCoin(ctx, x, y, r, phase, stamp = true) {
   const turn = Math.cos(phase), w = Math.max(.09, Math.abs(turn)), edge = r * .22 * Math.sqrt(1 - w * w);
   ctx.fillStyle = INK.yellowDeep; ctx.beginPath(); ctx.ellipse(x + (turn > 0 ? edge : -edge), y, r * w, r, 0, 0, 7); ctx.fill();
   ctx.fillStyle = INK.yellow; ctx.beginPath(); ctx.ellipse(x, y, r * w, r, 0, 0, 7); ctx.fill();
   ctx.strokeStyle = INK.yellowDeep; ctx.lineWidth = Math.max(1, r * .14); ctx.beginPath(); ctx.ellipse(x, y, r * w * .72, r * .72, 0, 0, 7); ctx.stroke();
-  if (w > .35 && ch) {
-    ctx.save(); ctx.translate(x, y); ctx.scale(w * (turn < 0 ? -1 : 1), 1); ctx.fillStyle = INK.yellowDeep;
-    ctx.font = `${Math.round(r * 1.05)}px "Archivo Black", system-ui`; ctx.fillText(ch, 0, r * .06); ctx.restore();
+  if (stamp && w > .3) { // a four-point sparkle, the light through a prism
+    const k = r * .5; ctx.fillStyle = INK.yellowDeep; ctx.beginPath();
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 - Math.PI / 2, rr = i % 2 ? k * .3 : k; ctx.lineTo(x + Math.cos(a) * rr * w, y + Math.sin(a) * rr); }
+    ctx.closePath(); ctx.fill();
   }
 }
 

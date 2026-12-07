@@ -2,22 +2,23 @@ import { Generator } from './gen.js';
 import { Run, GIANT } from './sim.js';
 import { botStep, waypointStep } from './bot.js';
 import { INK, WORLD_W } from './config.js';
-import { makeView, drawWorld, drawSplat, drawCoin } from './render.js';
-import { UI, drawHUD, drawHints, drawTitle, drawResult, drawPause } from './ui.js';
+import { makeView, drawWorld, drawSplat, drawCoin, plateFor, PLATE_EVERY } from './render.js';
+import { UI, drawHUD, drawHints, drawTitle, drawResult, drawPause, drawCollection } from './ui.js';
 import { Audio } from './audio.js';
-import { cannonTiming } from './hazards.js';
+import { cannonTiming, laserState } from './hazards.js';
 
 const canvas = document.getElementById('game'), ctx = canvas.getContext('2d');
 const audio = new Audio(), ui = new UI();
 const KEY = 'prism-line.print';
-// best: most letters cleared in one run; seen: every letter you have ever cleared.
-const save = Object.assign({ best: 0, seen: '', coins: 0, runs: 0, sound: true, music: true }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } })());
+// best: most encounters cleared in one run; cleared: times each encounter (e.g. 'G2', 'prism3') was cleared.
+const save = Object.assign({ best: 0, cleared: {}, coins: 0, runs: 0, sound: true, music: true }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch { return {}; } })());
+if (typeof save.seen === 'string') { for (const ch of save.seen) save.cleared[ch + '1'] ??= 1; delete save.seen; } // older saves: letters seen
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { } };
 audio.sound = save.sound; audio.music = save.music;
 
-let v, state = 'title', run = null, gen = null, stateTime = 0, result = null, fx = freshFx();
+let v, state = 'title', browse = { f: null, v: 0 }, found = 0, run = null, gen = null, stateTime = 0, result = null, fx = freshFx();
 let autoplay = false, script = null, botBudget = 0, pointer = null, grabX = 0, grabFinger = 0, fingerX = 0, grabOy = 0, grabFingerY = 0, fingerY = 0, keys = new Set(), shake = 0;
-function freshFx() { return { trail: [], trailT: 0, flies: [], coinBump: 0, shownCoins: 0, letterSlide: 0, splat: null, squash: 0, lastX: null, cannons: new Map() }; }
+function freshFx() { return { plate: plateFor(0), plateT: 1, trail: [], trailT: 0, flies: [], coinBump: 0, shownCoins: 0, letterSlide: 0, splat: null, squash: 0, lastX: null, cannons: new Map() }; }
 
 function resize() {
   const dpr = Math.min(2, window.devicePixelRatio || 1), w = window.innerWidth, h = window.innerHeight;
@@ -32,12 +33,16 @@ window.addEventListener('resize', resize); resize();
 function start(seed, keepRows = false, first = '') {
   gen = new Generator(seed, { keepRows, first }); for (let i = 0; i < 3; i++) gen.next();
   run = new Run(gen.course); fx = freshFx(); autoplay = false; script = null;
-  state = 'ready'; stateTime = 0; result = null; audio.restartMusic();
+  state = 'ready'; stateTime = 0; result = null; found = 0; audio.restartMusic();
 }
 const actions = {
   play: () => { audio.unlock(); audio.play('tap'); start(); },
   again: () => { audio.play('tap'); start(); },
   menu: () => { audio.play('tap'); state = 'title'; run = null; },
+  collection: () => { audio.unlock(); audio.play('tap'); state = 'collection'; browse = { f: null, v: 0 }; },
+  back: () => { audio.play('tap'); if (state === 'collection' && browse.f !== null) browse.f = null; else state = 'title'; },
+  pick: f => { audio.play('tap'); browse = { f, v: 0 }; },
+  pickV: k => { audio.play('tap'); browse.v = k; },
   resume: () => { audio.play('tap'); state = run.started ? 'play' : 'ready'; },
   sound: () => { save.sound = audio.sound = !save.sound; persist(); audio.play('tap'); },
   music: () => { save.music = audio.music = !save.music; persist(); },
@@ -63,6 +68,7 @@ const up = e => {
 };
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', e => { ui.pressed = null; if (e.pointerId === pointer) pointer = null; });
 window.addEventListener('keydown', e => {
+  if (e.code === 'Escape' && state === 'collection') return actions.back();
   if (e.code === 'Escape' || e.code === 'KeyP') return actions.pause();
   if (['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyA', 'KeyD', 'KeyW', 'KeyS'].includes(e.code)) {
     e.preventDefault(); audio.unlock();
@@ -92,22 +98,24 @@ function handleEvents() {
     if (e === 'hold' || e === 'release') audio.play(e);
     else if (e === 'letter') {
       audio.play('letter', run.letter); fx.letterSlide = 1;
-      const ch = run.course.letters[run.letter - 1].ch; if (!save.seen.includes(ch)) { save.seen += ch; persist(); }
+      const id = run.course.letters[run.letter - 1].id; if (!save.cleared[id]) found++; save.cleared[id] = (save.cleared[id] ?? 0) + 1; persist();
+      if (run.letter % PLATE_EVERY === 0) fx.plateT = 0;
     } else if (e === 'death') {
       audio.play('death'); navigator.vibrate?.(60); shake = 1;
       fx.splat = { x: run.x, y: run.y, c: run.held ? INK.orange : INK.blue, age: 0, lobes: Array.from({ length: 9 }, () => Math.random()), drops: Array.from({ length: 7 }, (_, i) => { const a = i * .9 + Math.random() * .5, d = 34 + Math.random() * 26; return { x: Math.cos(a) * d, y: Math.sin(a) * d, r: 2 + Math.random() * 4 }; }) };
       state = 'dying'; stateTime = 0;
     } else if (e.coin) {
-      const c = e.coin; audio.play(c.big ? 'alphabet' : 'coin');
+      const c = e.coin; audio.play(c.big ? 'treasure' : 'coin');
       fx.flies.push({ x: v.ox + c.x * v.s, y: v.py - (c.y - run.scroll) * v.s, t: 0, n: c.big ? GIANT : 1 });
-    } else if (e.gate) audio.play('gate', e.gate);
+    } else if (e.pair) audio.play('pair');
+    else if (e.gate) audio.play('gate', e.gate);
   }
 }
 
 function finish() {
   const newBest = run.letter > save.best;
   save.coins += run.coins; if (newBest) save.best = run.letter; persist();
-  result = { score: run.letter, coins: run.coins, best: save.best, newBest };
+  result = { score: run.letter, coins: run.coins, best: save.best, newBest, found };
   state = 'result'; stateTime = 0;
 }
 
@@ -139,6 +147,11 @@ function update(dt) {
       const since = cannonTiming(h, run.clock).since, prev = fx.cannons.get(h); fx.cannons.set(h, since);
       if (prev !== undefined && since < prev && h.wy > run.y - 40) audio.play('shot');
     }
+    // Lasers hum when they light up near you; darts click when they lock on and whoosh when they fire.
+    for (const h of run.course.near(run.letter)) {
+      if (h.t === 'laser' && Math.abs(h.wy - run.y) < 420) { const lit = laserState(h, run.clock).lit, prev = fx.cannons.get(h); fx.cannons.set(h, lit); if (lit && prev === false) audio.play('zap'); }
+    }
+    for (const [h, d] of run.darts) { const prev = fx.cannons.get(h); if (prev !== d.phase) { fx.cannons.set(h, d.phase); if (d.phase === 'lock') audio.play('lock'); else if (d.phase === 'fly') audio.play('shot'); } }
   }
   finishFx(dt);
 }
@@ -151,12 +164,13 @@ function finishFx(dt) {
     fx.squash += (Math.min(.22, Math.abs(vx) / 3200) - fx.squash) * Math.min(1, dt * 18);
   }
   fx.letterSlide = Math.max(0, fx.letterSlide - dt * 4.5);
+  if (run) { fx.plateT = Math.min(1, fx.plateT + dt / 1.2); fx.plate = plateFor(run.letter, fx.plateT); }
   fx.coinBump = Math.max(0, fx.coinBump - dt * 5);
   for (const f of fx.flies) f.t += dt / .42;
   for (const f of fx.flies) if (f.t >= 1 && !f.done) { f.done = true; fx.shownCoins += f.n; fx.coinBump = 1; }
   fx.flies = fx.flies.filter(f => f.t < 1);
   shake = Math.max(0, shake - dt * 3);
-  const progress = run ? Math.min(1, run.letter / 26) : 0;
+  const progress = run ? Math.min(1, run.letter / 40) : 0;
   audio.setMusic(state === 'play' || state === 'dying', progress, state === 'dying' || state === 'result');
 }
 
@@ -164,6 +178,7 @@ function render(t) {
   ui.begin();
   ctx.save();
   if (state === 'title') { drawTitle(ctx, v, ui, save, actions, t); ctx.restore(); return; }
+  if (state === 'collection') { drawCollection(ctx, v, ui, save, browse, actions, t); ctx.restore(); return; }
   if (shake) ctx.translate((Math.random() - .5) * 14 * shake * v.s, (Math.random() - .5) * 14 * shake * v.s);
   drawWorld(ctx, v, run, fx, t);
   drawSplat(ctx, v, run, fx);

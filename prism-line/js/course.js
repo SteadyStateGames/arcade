@@ -68,7 +68,7 @@ export function makeCourse() {
     } else addStroke({ pts: [[entry[0], -600], entry], letter: i, link: true });
     for (const s of L.strokes) addStroke({ pts: s.map(P), letter: i });
     const top = Math.max(exit[1], ...L.strokes.flat().map(p => P(p)[1]));
-    const rec = { index: i, alpha, ch: L.ch, start: prev ? prev.end : 0, end: exit[1], top, base, entry, exit, hazards: [], coins: [] };
+    const rec = { index: i, alpha, id: L.id, name: L.name, ch: L.ch, start: prev ? prev.end : 0, end: exit[1], top, base, entry, exit, hazards: [], coins: [] };
     letters.push(rec);
     for (const h of L.hazards) {
       if (h.t === 'rail') {
@@ -87,13 +87,15 @@ export function makeCourse() {
       if (h.y !== undefined) { w.wy = base + h.y * GRID_Y; w.wx0 = gx(h.x0); w.wx1 = gx(h.x1); }
       if (h.a) { w.wa = P(h.a); w.wb = P(h.b); }
       if (h.at) { w.wat = P(h.at); w.wlen = h.len * GRID; }
+      if (h.t === 'dart') { [w.wx, w.wy] = P([h.x, h.y]); }
+      if (h.t === 'laser') w.wgap = h.gapX === null ? null : gx(h.gapX);
       if (h.t === 'block') { [w.wx, w.wy] = P([h.x, h.y]); }
       // Phases are authored relative to your arrival; convert to an absolute clock offset.
-      const yy = w.wy ?? (w.wa ? (w.wa[1] + w.wb[1]) / 2 : w.wat?.[1]);
+      const yy = w.wy ?? (w.wa ? (w.wa[1] + w.wb[1]) / 2 : h.t === 'pendulum' ? w.wat[1] - h.len : w.wat?.[1]);
       if (h.p) w.ph = h.ph - yy / BEAT / h.p;
       if (h.t === 'spin') w.ph = h.ph - yy / BEAT * h.sp;
-      if (h.t === 'gate' || h.t === 'crush') w.spans = spans(w.wy, w.wx0, w.wx1);
-      if (h.t === 'cannon') {
+      if (h.t === 'gate' || h.t === 'crush' || h.t === 'laser') w.spans = spans(w.wy, w.wx0, w.wx1);
+      if (h.t === 'cannon' || h.t === 'piston') {
         // A cannon covers one span, the widest in its range.
         const s = spans(w.wy, w.wx0, w.wx1).sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]))[0] ?? [0, 0];
         w.span = s; w.wall = h.side === 'L' ? s[0] : s[1]; w.dir = h.side === 'L' ? 1 : -1;
@@ -102,7 +104,12 @@ export function makeCourse() {
     }
     hazards.push(...rec.hazards);
     rec.coins = [...L.coins.map(c => ({ c, big: false })), ...(L.big ?? []).map(c => ({ c, big: true }))]
-      .map(({ c, big }) => { const [x, y] = P(c); return { x, y, big, letter: i, ch: L.ch }; });
+      .map(({ c, big }) => { const [x, y] = P(c); return { x, y, big, letter: i }; });
+    // Coin pairs: two coins at one height on opposite sides; both together pay a bonus.
+    (L.pairs ?? []).forEach((pr, k) => {
+      const a = { x: gx(pr.x0), y: base + pr.y * GRID_Y, big: false, letter: i, pair: `${i}:${k}` }, b = { ...a, x: gx(pr.x1) };
+      a.mate = b; b.mate = a; rec.coins.push(a, b);
+    });
     coins.push(...rec.coins);
     nearCache = new Map();
     return rec;

@@ -1,8 +1,20 @@
 // Canvas UI, in world units so it sits at the same scale as the game.
 // Type is Archivo Black throughout. Buttons are ink slabs with a blue misprint under them.
-import { INK, WORLD_W } from './config.js';
-import { LETTERS } from './letters.js';
-import { drawCoin } from './render.js';
+import { INK, WORLD_W, GRID, GRID_Y, TRACK_W } from './config.js';
+import { FAMILIES, ENCOUNTERS, VARIANT_FROM } from './encounters.js';
+import { drawCoin, drawWorld, PLATES } from './render.js';
+import { makeCourse } from './course.js';
+
+const FAINT = '#d3c7ae';
+/** An encounter's shape drawn as a solid silhouette, centred on (cx, cy), fitting a size box. */
+export function drawGlyph(ctx, F, cx, cy, size, colour, weight = .62) {
+  const wW = 10 * GRID, wH = F.h * GRID_Y, k = size / Math.max(wW, wH);
+  ctx.save(); ctx.translate(cx - 5 * GRID * k, cy + wH / 2 * k);
+  ctx.strokeStyle = colour; ctx.lineWidth = TRACK_W * k * weight; ctx.lineCap = ctx.lineJoin = 'round';
+  for (const st of F.strokes) { ctx.beginPath(); st.forEach(([x, y], i) => i ? ctx.lineTo(x * GRID * k, -y * GRID_Y * k) : ctx.moveTo(x * GRID * k, -y * GRID_Y * k)); ctx.stroke(); }
+  ctx.restore();
+}
+const family = rec => FAMILIES[rec.alpha] ?? FAMILIES[0];
 
 export const font = px => `${Math.round(px)}px "Archivo Black", system-ui, sans-serif`;
 
@@ -44,22 +56,21 @@ export function drawHUD(ctx, v, run, fx, ui, onPause) {
   ctx.fillStyle = INK.paper; ctx.globalAlpha = .9;
   ctx.beginPath(); ctx.roundRect(ox + 20 * s, top + 8 * s, 6 * s, 22 * s, 2 * s); ctx.roundRect(ox + 32 * s, top + 8 * s, 6 * s, 22 * s, 2 * s); ctx.fill(); ctx.globalAlpha = 1;
 
-  // Letter tray: the run's letters, the one you are on in a paper block. Slides on each new letter.
+  // Tray: the run's encounters as small silhouettes, the one you are on in a paper block.
   const seq = run.course.letters, cur = run.letter, slide = fx.letterSlide ?? 0, cx = ox + WORLD_W / 2 * s, cy = top + 19 * s;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (let k = -2; k <= 2; k++) {
     const i = cur + k; if (i < 0 || i >= seq.length) continue;
-    const pos = k + slide, x = cx + pos * 40 * s, d = Math.min(1, Math.abs(pos));
+    const pos = k + slide, x = cx + pos * 40 * s;
     if (Math.abs(pos) > 2.4) continue;
     if (Math.abs(pos) < .5) {
       ctx.fillStyle = INK.paper; ctx.strokeStyle = INK.ink; ctx.lineWidth = 3 * s; ctx.beginPath(); ctx.roundRect(x - 19 * s, cy - 21 * s, 38 * s, 42 * s, 8 * s); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = INK.ink; ctx.font = font(27 * s); ctx.fillText(seq[i].ch, x, cy + 1.5 * s);
+      drawGlyph(ctx, family(seq[i]), x, cy, 30 * s, INK.ink);
     } else {
-      ctx.globalAlpha = Math.max(0, .62 - (Math.abs(pos) - 1) * .4); ctx.fillStyle = INK.paper; ctx.font = font(19 * s); ctx.fillText(seq[i].ch, x, cy + 1 * s); ctx.globalAlpha = 1;
+      ctx.globalAlpha = Math.max(0, .62 - (Math.abs(pos) - 1) * .4); drawGlyph(ctx, family(seq[i]), x, cy, 22 * s, INK.paper); ctx.globalAlpha = 1;
     }
-    void d;
   }
-  // Letters cleared this run.
+  // Encounters cleared this run.
   ctx.fillStyle = INK.paper; ctx.font = font(15 * s); ctx.fillText(String(run.letter), cx, cy + 38 * s);
 
   // Coins.
@@ -81,34 +92,103 @@ export function drawHints(ctx, v, run) {
   chip(cx - 70 * s, INK.orange, 'HOLD'); chip(cx + 70 * s, INK.blue, 'LET GO');
 }
 
+/** How many encounters (family + recipe) you have ever cleared. */
+export const collected = save => ENCOUNTERS.filter(E => save.cleared[E.id]).length;
+
 export function drawTitle(ctx, v, ui, save, actions, t) {
-  const { s, ox, w, h } = v, content = 640 * s, top = Math.max(v.safeTop + 8 * s, (h - v.safeBottom - 70 * s - content) / 2);
+  const { s, ox, w, h } = v, content = 600 * s, top = Math.max(v.safeTop + 8 * s, (h - v.safeBottom - 70 * s - content) / 2);
   ctx.fillStyle = INK.paper; ctx.fillRect(0, 0, w, h);
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   const L = ox + 26 * s;
   misprint(ctx, 'PRISM', L, top + 104 * s, 82 * s, INK.blue, INK.orange, -.035);
   misprint(ctx, 'LINE', L, top + 176 * s, 82 * s, INK.orange, INK.blue, .035);
+  prismArt(ctx, ox, top + 196 * s, s);
 
-  // The alphabet: every letter you have ever cleared is printed in ink.
-  const cols = 7, cell = 50, gx = (WORLD_W - cols * cell) / 2, gy = top / s + 214;
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  LETTERS.forEach((Lt, i) => {
-    const cx = ox + (gx + (i % cols + .5) * cell) * s, cy = (gy + Math.floor(i / cols) * cell + cell / 2) * s;
-    ctx.fillStyle = save.seen.includes(Lt.ch) ? INK.ink : '#d6cab2';
-    ctx.font = font(26 * s); ctx.fillText(Lt.ch, cx, cy + 1.5 * s);
-  });
-
-  const rows = Math.ceil(LETTERS.length / cols), by = (gy + rows * cell + 26) * s;
+  const by = top + 352 * s;
   ui.button(ctx, v, 'play', 24, by, WORLD_W - 52, 64, 'PLAY', { size: 26, action: actions.play });
+  ui.button(ctx, v, 'collection', 24, by + 82 * s, WORLD_W - 52, 50, `ENCOUNTERS  ${collected(save)}/${ENCOUNTERS.length}`, { kind: 'orange', size: 17, action: actions.collection });
 
   // Best run and coins.
   ctx.fillStyle = INK.ink; ctx.font = font(14 * s); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  const iy = by + 98 * s;
+  const iy = by + 168 * s;
   ctx.fillText(save.runs ? `BEST  ${save.best}` : '', L, iy);
   ctx.textAlign = 'right'; ctx.fillText(String(save.coins), ox + (WORLD_W - 26) * s, iy);
   const cw = ctx.measureText(String(save.coins)).width; drawCoin(ctx, ox + (WORLD_W - 26) * s - cw - 14 * s, iy, 9 * s, 0, '');
 
   toggles(ctx, v, ui, save, actions, h - v.safeBottom - 54 * s);
+}
+
+/** A light ray entering an ink prism and leaving as the game's two inks. */
+function prismArt(ctx, ox, y, s) {
+  const X = x => ox + x * s, Y = yy => y + yy * s, ax = 200, ay = 8, bx = 140, by = 136, cx = 260, cy = 136;
+  // Incoming ray, hitting the left face.
+  ctx.strokeStyle = INK.ink; ctx.lineWidth = 6 * s; ctx.lineCap = 'butt';
+  ctx.beginPath(); ctx.moveTo(X(-10), Y(104)); ctx.lineTo(X(172), Y(76)); ctx.stroke();
+  // Two bands fanning out of the right face, then the prism printed over them.
+  const band = (c, y0, y1, e0, e1, dx) => { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(X(226 + dx), Y(y0)); ctx.lineTo(X(410), Y(e0)); ctx.lineTo(X(410), Y(e1)); ctx.lineTo(X(232 + dx), Y(y1)); ctx.closePath(); ctx.fill(); };
+  band(INK.orange, 66, 82, 36, 78, 0); band(INK.yellow, 82, 92, 78, 100, 2); band(INK.blue, 92, 106, 100, 146, 4);
+  ctx.fillStyle = INK.blue; ctx.beginPath(); ctx.moveTo(X(ax - 5), Y(ay + 5)); ctx.lineTo(X(bx - 5), Y(by + 5)); ctx.lineTo(X(cx - 5), Y(cy + 5)); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = INK.ink; ctx.beginPath(); ctx.moveTo(X(ax), Y(ay)); ctx.lineTo(X(bx), Y(by)); ctx.lineTo(X(cx), Y(cy)); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = INK.paper; ctx.beginPath(); ctx.moveTo(X(172), Y(76)); ctx.lineTo(X(229), Y(86)); ctx.lineTo(X(229), Y(80)); ctx.closePath(); ctx.fill();
+}
+
+/** The collection of encounters: every family's shape, then each of its recipes with a live preview. */
+const previews = new Map();
+function preview(fi, v, open) {
+  const key = `${fi}:${v}:${open}`;
+  if (!previews.has(key)) {
+    const F = FAMILIES[fi], E = ENCOUNTERS.find(e => e.family === fi && e.v === v), c = makeCourse();
+    const rec = c.addLetter(open ? E : { ...E, hazards: [], coins: [], big: [], pairs: [] }, fi);
+    previews.set(key, { course: c, rec, F });
+  }
+  return previews.get(key);
+}
+export function drawCollection(ctx, v, ui, save, browse, actions, t) {
+  const { s, ox, w, h } = v, top = v.safeTop + 14 * s, bottom = h - v.safeBottom - 14 * s;
+  ctx.fillStyle = INK.paper; ctx.fillRect(0, 0, w, h);
+  ui.button(ctx, v, 'back', 10, top, 92, 40, 'BACK', { kind: 'text', size: 15, action: actions.back });
+  ctx.textBaseline = 'middle';
+  if (browse.f === null) {
+    ctx.textAlign = 'right'; ctx.fillStyle = INK.ink; ctx.font = font(15 * s);
+    ctx.fillText(`${collected(save)}/${ENCOUNTERS.length}`, ox + (WORLD_W - 20) * s, top + 20 * s);
+    ctx.textAlign = 'left'; misprint(ctx, 'ENCOUNTERS', ox + 20 * s, top + 74 * s, 34 * s, INK.blue, INK.orange, -.03);
+    const cols = 6, tw = (WORLD_W - 28) / cols, gy = top + 100 * s, rows = Math.ceil(FAMILIES.length / cols);
+    const th = Math.min(96, (bottom - gy) / s / rows);
+    FAMILIES.forEach((F, i) => {
+      const x = ox + (14 + (i % cols) * tw) * s, y = gy + Math.floor(i / cols) * th * s, ids = ENCOUNTERS.filter(E => E.family === i), got = ids.filter(E => save.cleared[E.id]).length;
+      ctx.fillStyle = INK.paperShade; ctx.beginPath(); ctx.roundRect(x + 3 * s, y + 3 * s, (tw - 6) * s, (th - 6) * s, 8 * s); ctx.fill();
+      drawGlyph(ctx, F, x + tw / 2 * s, y + (th / 2 - 7) * s, Math.min(tw * .9, th - 22) * s, got ? INK.ink : FAINT, .8);
+      const pw = 10 * s, px = x + tw / 2 * s - (ids.length - 1) * pw / 2, py = y + (th - 14) * s;
+      ids.forEach((E, k) => { ctx.beginPath(); ctx.arc(px + k * pw, py, 3.2 * s, 0, 7); if (save.cleared[E.id]) { ctx.fillStyle = INK.orange; ctx.fill(); } else { ctx.strokeStyle = INK.ink; ctx.lineWidth = 1.5 * s; ctx.stroke(); } });
+      ui.buttons.push({ id: 'fam' + i, x, y, w: tw * s, h: th * s, action: () => actions.pick(i) });
+    });
+    return;
+  }
+  // One family: a live preview of the chosen recipe, and the list of its recipes.
+  const F = FAMILIES[browse.f], list = ENCOUNTERS.filter(E => E.family === browse.f), E = list[browse.v] ?? list[0], open = !!save.cleared[E.id];
+  ctx.textAlign = 'right'; ctx.fillStyle = INK.ink; ctx.font = font(15 * s);
+  ctx.fillText(`${list.filter(e => save.cleared[e.id]).length}/${list.length}`, ox + (WORLD_W - 20) * s, top + 20 * s);
+  const rowsH = list.length * 50 + 12, ph = Math.max(160, Math.min(420, (bottom - top) / s - 60 - rowsH)), px0 = ox + 14 * s, py0 = top + 54 * s, pw = (WORLD_W - 28) * s;
+  const P = preview(browse.f, E.v, open), wH = F.h * GRID_Y + 70, ps = Math.min(pw / WORLD_W, ph * s / wH);
+  const mid = P.rec.base + F.h * GRID_Y / 2;
+  ctx.save(); ctx.beginPath(); ctx.roundRect(px0, py0, pw, ph * s, 14 * s); ctx.clip();
+  const pv = { s: ps, ox: px0 + pw / 2 - WORLD_W / 2 * ps, py: py0 + ph * s / 2, w: pw, h: ph * s, x0: px0, y0: py0, dpr: v.dpr };
+  const fake = { course: P.course, scroll: mid, clock: t * 2.4, collected: new Set(), darts: new Map(), riding: null, held: Math.floor(t / 1.6) % 2 === 0 };
+  drawWorld(ctx, pv, fake, { plate: PLATES[browse.f % PLATES.length] }, t, { noPlayer: true });
+  ctx.restore();
+  // Title: the letter, or the shape's name.
+  ctx.textAlign = 'left'; ctx.fillStyle = INK.ink;
+  let y = py0 + (ph + 16) * s;
+  list.forEach((e, k) => {
+    const sel = e === E, got = save.cleared[e.id] ?? 0, ry = y + k * 50 * s;
+    if (sel) { ctx.fillStyle = INK.paperShade; ctx.strokeStyle = INK.ink; ctx.lineWidth = 2.5 * s; ctx.beginPath(); ctx.roundRect(ox + 14 * s, ry, (WORLD_W - 28) * s, 44 * s, 10 * s); ctx.fill(); ctx.stroke(); }
+    ctx.fillStyle = got ? INK.orange : FAINT; ctx.beginPath(); ctx.arc(ox + 36 * s, ry + 22 * s, 11 * s, 0, 7); ctx.fill();
+    ctx.fillStyle = INK.ink; ctx.textAlign = 'center'; ctx.font = font(12 * s); ctx.fillText(String(k + 1), ox + 36 * s, ry + 23 * s);
+    ctx.textAlign = 'left'; ctx.font = font(15 * s); ctx.fillStyle = got ? INK.ink : '#9d927d'; ctx.fillText(got ? e.name : '?', ox + 56 * s, ry + 23 * s);
+    ctx.textAlign = 'right'; ctx.font = font(12 * s); ctx.fillStyle = INK.ink; ctx.fillText(got ? `×${got}` : VARIANT_FROM[e.v] ? `FROM ENCOUNTER ${VARIANT_FROM[e.v] + 1}` : '', ox + (WORLD_W - 28) * s, ry + 23 * s);
+    ui.buttons.push({ id: 'rec' + k, x: ox + 14 * s, y: ry, w: (WORLD_W - 28) * s, h: 44 * s, action: () => actions.pickV(k) });
+  });
+  ctx.textAlign = 'center'; misprint(ctx, F.title.toUpperCase(), ox + WORLD_W / 2 * s, top + 30 * s, 26 * s, INK.blue, INK.orange, -.03);
 }
 
 function toggles(ctx, v, ui, save, actions, y) {
@@ -140,12 +220,13 @@ function card(ctx, v, height, k) {
 export function drawResult(ctx, v, ui, r, actions, k) {
   const { s, ox } = v, y = card(ctx, v, 300, k), L = ox + 32 * s;
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = INK.ink; ctx.font = font(13 * s); ctx.fillText(r.newBest ? 'NEW BEST' : 'LETTERS', L, y + 40 * s);
+  ctx.fillStyle = INK.ink; ctx.font = font(13 * s); ctx.fillText(r.newBest ? 'NEW BEST' : 'CLEARED', L, y + 40 * s);
   misprint(ctx, String(r.score), L - 4 * s, y + 140 * s, 104 * s);
   const rx = ox + (WORLD_W - 32) * s; ctx.textAlign = 'right'; ctx.fillStyle = INK.ink;
   ctx.font = font(30 * s); ctx.fillText(`+${r.coins}`, rx, y + 92 * s);
   const cw = ctx.measureText(`+${r.coins}`).width; drawCoin(ctx, rx - cw - 18 * s, y + 81 * s, 12 * s, 0, '');
-  ctx.fillStyle = INK.ink; ctx.font = font(13 * s); ctx.fillText(`BEST  ${r.best}`, rx, y + 126 * s);
+  ctx.fillStyle = INK.ink; ctx.font = font(13 * s); ctx.fillText(`BEST  ${r.best}`, rx, y + 122 * s);
+  if (r.found) ctx.fillText(`NEW ENCOUNTERS  ${r.found}`, rx, y + 146 * s);
   ui.button(ctx, v, 'again', 24, y + 170 * s, WORLD_W - 52, 62, 'AGAIN', { size: 24, action: actions.again });
   ui.button(ctx, v, 'menu', 24, y + 244 * s, WORLD_W - 52, 40, 'MENU', { kind: 'text', size: 15, action: actions.menu });
 }

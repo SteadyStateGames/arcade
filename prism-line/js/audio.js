@@ -1,5 +1,5 @@
 // Synth effects on one compressed bus, plus the music track routed through a low-pass
-// that opens as you get further through the alphabet. Everything starts on the first touch.
+// that opens as you get further into a run. Everything starts on the first touch.
 export class Audio {
   constructor() { this.sound = true; this.music = true; this.streak = 0; this.lastCoin = 0; }
   unlock() {
@@ -61,7 +61,10 @@ export class Audio {
         case 'letter': [0, 4, 7].forEach((k, i) => this.tone(n(3 + k + (arg % 5)), n(3 + k + (arg % 5)), .3, 'triangle', .09, i * .05)); break;
         case 'shot': this.noise(.08, .14, 1800); this.tone(220, 90, .09, 'sine', .14); break;
         case 'death': this.noise(.4, .3, 900, 'lowpass'); this.tone(180, 50, .45, 'sawtooth', .1, 0, 700); break;
-        case 'alphabet': [0, 4, 7, 12, 16, 19, 24].forEach((k, i) => this.tone(n(3 + k), n(3 + k), .4, 'triangle', .1, i * .07)); break;
+        case 'pair': [0, 7, 12].forEach((k, i) => this.tone(n(15 + k), n(15 + k), .16, 'triangle', .07, i * .05)); break;
+        case 'treasure': [0, 4, 7, 12, 16, 19, 24].forEach((k, i) => this.tone(n(3 + k), n(3 + k), .4, 'triangle', .1, i * .07)); break;
+        case 'zap': this.tone(n(-14), n(-12), .18, 'sawtooth', .05, 0, 1400); break;
+        case 'lock': this.tone(n(19), n(19), .05, 'square', .05, 0, 3000); this.tone(n(19), n(19), .05, 'square', .05, .09, 3000); break;
         case 'tap': this.tone(n(12), n(12), .05, 'triangle', .07); break;
       }
     } catch { }

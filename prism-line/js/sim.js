@@ -2,7 +2,12 @@ import { BEAT, DOT_R, HIT_R, WORLD_W, SPEED_A, SPEED_STEP, SPEED_MAX, RIDE_PULL,
 import { railAt, railX } from './course.js';
 import { hits } from './hazards.js';
 
-export const GIANT = 10; // a giant coin is worth this many
+export const GIANT = 10;     // a giant coin is worth this many
+export const PAIR_BONUS = 3; // both coins of a pair
+// Darts work on distance, like every other hazard: from DART_RANGE ahead of you a dart follows
+// your column, at DART_LOCK it freezes its aim (the warning line), at DART_FIRE it flies straight
+// down at DART_SPEED. Step out of the line between the lock and the shot.
+export const DART_RANGE = 360, DART_LOCK = 270, DART_FIRE = 170, DART_SPEED = 900;
 /** Speed on the li-th letter of a run. */
 export const speedFor = li => Math.min(SPEED_MAX, SPEED_A + SPEED_STEP * li);
 
@@ -11,7 +16,7 @@ export class Run {
     this.course = course;
     this.letter = 0; this.x = course.letters[0].entry[0]; this.scroll = 0; this.oy = 0;
     this.held = false; this.riding = null; this.dead = false; this.reason = '';
-    this.coins = 0; this.time = 0; this.events = []; this.collected = new Set();
+    this.coins = 0; this.time = 0; this.events = []; this.collected = new Set(); this.darts = new Map();
   }
   /** The dot's height: the scroll line plus how far ahead (or behind) you have dragged it. */
   get y() { return this.scroll + this.oy; }
@@ -45,16 +50,32 @@ export class Run {
     if (!this.course.inside(this.x, this.y, HIT_R)) return this.die('wall');
     const c = this.clock;
     for (const h of this.course.near(this.letter)) {
+      if (h.t === 'dart') { if (this.dart(h, dt)) return this.die('dart', h); continue; }
       if (hits(h, this.x, y0, this.y, c, this.held)) return this.die(h.t, h);
       if (h.t === 'gate' && Math.min(y0, this.y) < h.wy && Math.max(y0, this.y) >= h.wy && h.spans.some(s => this.x >= s[0] - HIT_R && this.x <= s[1] + HIT_R)) this.events.push({ gate: h.c });
     }
     for (let k = this.letter - 1; k <= this.letter + 1; k++) for (const coin of this.course.letters[k]?.coins ?? []) {
       if (!this.collected.has(coin) && (coin.x - this.x) ** 2 + (coin.y - this.y) ** 2 < (DOT_R + (coin.big ? 22 : 13)) ** 2) {
         this.collected.add(coin); this.coins += coin.big ? GIANT : 1; this.events.push({ coin });
+        if (coin.mate && this.collected.has(coin.mate)) { this.coins += PAIR_BONUS; this.events.push({ pair: coin }); }
       }
     }
     const L = this.current;
     if (L && this.y >= L.end) { this.letter++; this.events.push('letter'); }
+  }
+  /** Advance a dart; true if it hits you. */
+  dart(h, dt) {
+    let d = this.darts.get(h);
+    const dist = h.wy - this.y;
+    if (!d) { if (dist > DART_RANGE || dist < DART_FIRE) return false; d = { phase: 'aim', col: this.x, y: h.wy }; this.darts.set(h, d); }
+    if (d.phase === 'aim') { d.col += Math.max(-700 * dt, Math.min(700 * dt, this.x - d.col)); if (dist <= DART_LOCK) d.phase = 'lock'; }
+    else if (d.phase === 'lock') { if (dist <= DART_FIRE) d.phase = 'fly'; }
+    else if (d.phase === 'fly') {
+      d.y -= DART_SPEED * dt;
+      if (Math.abs(this.x - d.col) < 7 + HIT_R && Math.abs(this.y - d.y) < 16 + HIT_R) return true;
+      if (d.y < this.y - 500) d.phase = 'done';
+    }
+    return false;
   }
   die(reason, hazard) { this.dead = true; this.reason = reason; this.killer = hazard ?? null; this.events.push('death'); }
 }
