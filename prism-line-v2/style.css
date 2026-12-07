@@ -1,0 +1,4 @@
+@font-face { font-family: 'Archivo Black'; src: url('./assets/archivo-black.woff2') format('woff2'); font-display: block; }
+:root { --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); }
+html, body { margin: 0; height: 100%; background: #202a45; overflow: hidden; overscroll-behavior: none; }
+canvas { display: block; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
